@@ -5,6 +5,26 @@ SPDX-FileCopyrightText: 2026 EON contributors
 
 # Changelog
 
+## v0.0.7 — 28 November 2026
+
+**Bring your data over** (the owner's request: everything in a person's old browser should
+be able to come here). `eon:import` — also in the menu, the command bar, the bookmarks page
+and the first-run welcome — lists every profile of Chrome, Edge, Brave, Opera, Opera GX,
+Vivaldi, Yandex, Chromium (and Arc on macOS), Firefox, LibreWolf, Waterfox, Zen and Floorp
+on this computer, by the names the person gave them. One click brings **bookmarks**, with
+their folders, into a folder named after the browser, and **history**, with titles, visit
+counts and dates; bringing them again adds nothing twice. The other browser's files are
+copied before they are read and never changed.
+
+**Not yet, and the page says so:** passwords and signed-in sessions. EON Browser has no
+password store of its own yet, and Chrome and Edge on Windows lock theirs so only they can
+read them.
+
+The bookmarks page now shows folders (imported bookmarks live in them). The self-test has
+58 checks: a Chrome profile laid out where Chrome keeps it on each platform is found, its
+bookmark comes over in one click, and the bookmarks page shows it in its folder. On this
+computer the core found Chrome, Edge and Firefox (31 bookmarks, 38,620 history pages).
+
 ## v0.0.6 — 28 November 2026
 
 **Signing in to Google works again** (the owner could not reach their mail: "This browser

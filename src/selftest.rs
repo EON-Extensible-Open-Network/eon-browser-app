@@ -254,6 +254,9 @@ pub fn run(report_path: &Path) -> Result<u32, String> {
     crate::engine::install_crypto();
     let data = std::env::temp_dir().join(format!("eon-browser-selftest-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&data);
+    // Another browser's profile for the import checks, set before any thread starts.
+    let import_root = data.join("other-browser");
+    std::env::set_var("EON_BROWSER_IMPORT_ROOT", &import_root);
     let (tx, rx) = channel();
     let ui_ctx = Rc::new(
         SoftwareRenderingContext::new(PhysicalSize::new(1280, 720))
@@ -663,6 +666,7 @@ pub fn run(report_path: &Path) -> Result<u32, String> {
         &visited,
     );
 
+    import_checks(&run, &import_root, &mut r);
     window_checks(
         &run,
         &data,
@@ -937,6 +941,78 @@ fn route_checks(route: Option<&crate::route_client::RouteClient>, r: &mut Report
     while route.status().kind != "direct" && start.elapsed() < Duration::from_secs(5) {
         std::thread::sleep(Duration::from_millis(50));
     }
+}
+
+/// Bringing data over from another browser: a Chrome profile with one bookmark, laid out
+/// where Chrome keeps it on this platform.
+fn import_checks(run: &Run, root: &Path, r: &mut Report) {
+    let chrome = match fingerprint::Platform::current() {
+        fingerprint::Platform::Windows => root
+            .join("Local")
+            .join("Google")
+            .join("Chrome")
+            .join("User Data"),
+        fingerprint::Platform::MacOs => root
+            .join("Library")
+            .join("Application Support")
+            .join("Google")
+            .join("Chrome"),
+        fingerprint::Platform::Linux => root.join(".config").join("google-chrome"),
+    };
+    let profile = chrome.join("Default");
+    let made = std::fs::create_dir_all(&profile).and_then(|()| {
+        std::fs::write(
+            profile.join("Bookmarks"),
+            r#"{"roots":{"bookmark_bar":{"type":"folder","name":"Bar","children":[
+                {"type":"url","name":"Eski site","url":"https://eski.example/","date_added":"0"}]}}}"#,
+        )
+    });
+    r.check(
+        "a Chrome profile to bring over is set up",
+        made.is_ok(),
+        &format!("{made:?}"),
+    );
+    run.browser.go("eon:import");
+    let listed = run.pump_until(
+        || {
+            run.url().ends_with("/import")
+                && s(run.page_eval("document.body.innerText")).contains("Chrome")
+        },
+        Duration::from_secs(10),
+    );
+    r.check(
+        "the import page finds the other browser",
+        listed,
+        &run.url(),
+    );
+    let _ = run.page_eval(
+        "document.querySelector('a[href*=\"do-import\"][href$=\"bookmarks=1\"]').click(); 'clicked'",
+    );
+    let mut said = String::new();
+    run.pump_until(
+        || {
+            said = s(run.page_eval("document.body.innerText"));
+            run.url().contains("done=") && said.contains("1 bookmarks")
+        },
+        Duration::from_secs(10),
+    );
+    r.check(
+        "its bookmarks come over in one click, and the page says how many",
+        said.contains("From Chrome: 1 bookmarks"),
+        said.lines().find(|l| l.starts_with("From")).unwrap_or(""),
+    );
+    run.browser.go("eon:bookmarks");
+    run.pump_until(
+        || run.url().ends_with("/bookmarks"),
+        Duration::from_secs(10),
+    );
+    run.settle(300);
+    let shown = s(run.page_eval("document.body.innerText"));
+    r.check(
+        "the bookmarks page shows them in their folder",
+        shown.contains("Imported from Chrome") && shown.contains("eski.example"),
+        "",
+    );
 }
 
 /// Sleeping tabs, the limiters, the monitor and the command bar (v0.0.3).

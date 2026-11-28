@@ -23,6 +23,9 @@ not a system webview. This is an **early alpha** (plan madde 50).
 - **Google sign-in (Gmail and the rest) is accepted** (from v0.0.6): the browser names its
   engine honestly instead of claiming to be Firefox. Google may ask for a CAPTCHA the first
   time.
+- **Bring your data over** (from v0.0.7): bookmarks and history from Chrome, Edge, Brave,
+  Opera, Vivaldi, Yandex, Firefox, LibreWolf, Waterfox, Zen or Floorp, in one click (menu →
+  *Import from another browser*). Passwords do not come over yet.
 
 - **Extensions from other browsers** (from v0.0.2, first stage): install a Chrome `.crx`,
   a Firefox `.xpi` or a folder with `eon-browser --install-extension <file>`; it shows what

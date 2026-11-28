@@ -2498,10 +2498,10 @@ dependencies = [
 
 [[package]]
 name = "eon-browser"
-version = "0.0.6-alpha"
+version = "0.0.7-alpha"
 dependencies = [
  "dpi",
- "eon-browser-core 0.0.0-alpha (git+https://github.com/EON-Extensible-Open-Network/eon-browser-core?rev=cf58ed0f19644c06c32618e5de6d208a679f3ea6)",
+ "eon-browser-core 0.0.0-alpha (git+https://github.com/EON-Extensible-Open-Network/eon-browser-core?rev=c65c58bc411f2b2ba53e0d47c04f23001415462b)",
  "euclid",
  "http",
  "image",
@@ -2532,7 +2532,7 @@ dependencies = [
 [[package]]
 name = "eon-browser-core"
 version = "0.0.0-alpha"
-source = "git+https://github.com/EON-Extensible-Open-Network/eon-browser-core?rev=cf58ed0f19644c06c32618e5de6d208a679f3ea6#cf58ed0f19644c06c32618e5de6d208a679f3ea6"
+source = "git+https://github.com/EON-Extensible-Open-Network/eon-browser-core?rev=c65c58bc411f2b2ba53e0d47c04f23001415462b#c65c58bc411f2b2ba53e0d47c04f23001415462b"
 dependencies = [
  "adblock",
  "psl",
@@ -2546,7 +2546,7 @@ dependencies = [
 
 [[package]]
 name = "eon-browser-route"
-version = "0.0.6-alpha"
+version = "0.0.7-alpha"
 dependencies = [
  "arti-client",
  "eon-browser-core 0.0.0-alpha (git+https://github.com/EON-Extensible-Open-Network/eon-browser-core?rev=3303fcd6ba6b41d27274b856da4e8a1b728c8a65)",

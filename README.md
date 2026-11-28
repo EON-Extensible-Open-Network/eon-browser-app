@@ -26,6 +26,9 @@ until you open a page. Windows, Linux and macOS. **Early alpha.**
   agent so you are one of many.
 - Tabs, history with full-text search in the address bar, a private window that writes
   nothing (`Ctrl+Shift+N`), the last session restored.
+- **Bring your data over**: bookmarks (with folders) and history from Chrome, Edge, Brave,
+  Opera, Vivaldi, Yandex, Firefox, LibreWolf, Waterfox, Zen and Floorp, every profile, in
+  one click. Passwords not yet.
 - **The route**: directly, **through Tor** (Arti, the Tor Project's Rust Tor, inside the
   browser: a circuit per site, renewed every ten minutes, New identity with
   `Ctrl+Shift+U`, `.onion` addresses), **through Tor's own proxy** (Tor Browser's

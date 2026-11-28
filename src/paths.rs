@@ -70,3 +70,26 @@ impl Settings {
         std::fs::rename(tmp, dir.join("settings.json"))
     }
 }
+
+/// Where this computer keeps other browsers' profiles, for bringing data over.
+/// `EON_BROWSER_IMPORT_ROOT` replaces this computer's folders with one of its own (the
+/// self-test's), holding `Local`, `Roaming` and the home folder's layout.
+pub fn import_sources() -> Vec<eon_browser_core::import::Found> {
+    let env = |k: &str| std::env::var_os(k).map(PathBuf::from);
+    if let Some(root) = env("EON_BROWSER_IMPORT_ROOT") {
+        return eon_browser_core::import::detect(&eon_browser_core::import::Places {
+            home: root.clone(),
+            local: Some(root.join("Local")),
+            roaming: Some(root.join("Roaming")),
+            platform: eon_browser_core::fingerprint::Platform::current(),
+        });
+    }
+    eon_browser_core::import::detect(&eon_browser_core::import::Places {
+        home: env("USERPROFILE")
+            .or_else(|| env("HOME"))
+            .unwrap_or_default(),
+        local: env("LOCALAPPDATA"),
+        roaming: env("APPDATA"),
+        platform: eon_browser_core::fingerprint::Platform::current(),
+    })
+}

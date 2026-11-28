@@ -34,6 +34,7 @@ pub fn is_action(path: &str) -> bool {
             | "/clear-history"
             | "/unbookmark"
             | "/welcomed"
+            | "/do-import"
     )
 }
 
@@ -142,7 +143,8 @@ stopped on the page you are on. Click it to see more, or to turn blocking off fo
 <div><b>Tor in one click</b><span>Menu → <i>Connection</i> to hide your address from sites \
 through Tor, Tor Browser's proxy, or a proxy of your own.</span></div>\
 </div>\
-<a class=\"btn\" href=\"/welcomed\">Got it</a></section>";
+<div class=\"actions\" style=\"margin-top:0\"><a class=\"btn\" href=\"/welcomed\">Got it</a>\
+<a class=\"btn quiet\" href=\"/import\">Bring bookmarks and history from your old browser</a></div></section>";
 
 fn newtab(chosen: Option<&str>, engines: &[SearchEngine], welcomed: bool) -> String {
     let engine = chosen
@@ -396,29 +398,90 @@ pub fn history_search(q: &str, found: &[eon_browser_core::profile::Suggestion]) 
 }
 
 /// The bookmarks page.
-pub fn bookmarks(list: &[eon_browser_core::profile::Bookmark]) -> String {
-    let rows = list
-        .iter()
-        .filter(|b| b.url.is_some())
-        .fold(String::new(), |mut out, b| {
-            let extra = format!(
+/// The bookmarks, folders included: `list` is the tree walked in order, each with its depth.
+pub fn bookmarks(list: &[(usize, eon_browser_core::profile::Bookmark)]) -> String {
+    let rows = list.iter().fold(String::new(), |mut out, (depth, b)| {
+        let indent = depth * 18;
+        let remove = format!(
             " <a href=\"/unbookmark?id={}\" style=\"color:var(--dim);font-size:13px\">Remove</a>",
             b.id
         );
-            out.push_str(&link_row(
-                b.url.as_deref().unwrap_or(""),
-                Some(&b.title),
-                &extra,
-            ));
-            out
-        });
+        match b.url.as_deref() {
+            Some(url) => {
+                {
+                    let _ = write!(out, "<div style=\"margin-left:{indent}px\">");
+                };
+                out.push_str(&link_row(url, Some(&b.title), &remove));
+                out.push_str("</div>");
+            }
+            None => {
+                let _ = write!(
+                    out,
+                    "<li style=\"margin-left:{indent}px\"><b>{}</b>{remove}</li>",
+                    escape(&b.title)
+                );
+            }
+        }
+        out
+    });
     let body = if rows.is_empty() {
         "<p>No bookmarks yet. Press <code>Ctrl+D</code> or the star in the bar on any page.</p>"
             .to_string()
     } else {
         format!("<ul class=\"facts\">{rows}</ul>")
     };
-    page("Bookmarks", &format!("{MARK}<h1>Bookmarks</h1>{body}"))
+    page(
+        "Bookmarks",
+        &format!(
+            "{MARK}<h1>Bookmarks</h1><p><a href=\"/import\">Bring bookmarks and history from another browser</a></p>{body}"
+        ),
+    )
+}
+
+/// What another browser on this computer can bring over: one card per profile, and what
+/// does not come over yet, said plainly.
+pub fn import(found: &[(String, String)], done: Option<&str>) -> String {
+    let banner = done.map_or_else(String::new, |d| {
+        format!(
+            "<p style=\"color:var(--mint);font-weight:600\">{}</p>",
+            escape(d)
+        )
+    });
+    let cards = found
+        .iter()
+        .enumerate()
+        .fold(String::new(), |mut out, (i, (label, detail))| {
+            { let _ = write!(out,
+                "<div class=\"card\" style=\"margin-bottom:10px\"><b>{}</b><span>{}</span>\
+                 <div class=\"actions\" style=\"margin-top:12px\">\
+                 <a class=\"btn\" href=\"/do-import?i={i}&amp;bookmarks=1&amp;history=1\">Bookmarks and history</a>\
+                 <a class=\"btn quiet\" href=\"/do-import?i={i}&amp;bookmarks=1\">Bookmarks only</a></div></div>",
+                escape(label),
+                escape(detail)
+            ); };
+            out
+        });
+    let body = if found.is_empty() {
+        "<p>No other browser with bookmarks or history was found on this computer (Chrome, \
+         Edge, Brave, Opera, Vivaldi, Yandex, Firefox, LibreWolf, Waterfox, Zen and Floorp are \
+         looked for).</p>"
+            .to_string()
+    } else {
+        cards
+    };
+    page(
+        "Bring your data over",
+        &format!(
+            "{MARK}<h1>Bring your data over</h1><p>Bookmarks (with their folders) and history \
+             from the browser you used before. Nothing is changed in that browser, and nothing \
+             leaves this computer.</p>{banner}{body}\
+             <ul class=\"facts\"><li><b>Passwords and signed-in sessions</b> do not come over \
+             yet: EON Browser has no password store of its own yet, and Chrome and Edge on \
+             Windows lock theirs so that only they can read them. Export your passwords from \
+             the old browser to a password manager in the meantime.</li>\
+             <li>If a browser is open, its newest history may be missing; closing it first helps.</li></ul>"
+        ),
+    )
 }
 
 /// The extensions page (madde 50h, stage 1).

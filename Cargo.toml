@@ -5,7 +5,7 @@
 name = "eon-browser"
 description = "EON Browser: a web browser on Servo, not Chromium. Blocking built in, no telemetry, no AI, no request until you open a page."
 # Tag v0.0.0 -> 0.0.0-alpha.
-version = "0.0.6-alpha"
+version = "0.0.7-alpha"
 edition = "2021"
 rust-version = "1.98"
 license = "GPL-3.0-or-later"
@@ -16,7 +16,7 @@ publish = false
 [dependencies]
 # The policy: blocking, link cleaning, HTTPS-only, address bar, profile, user agent.
 # Pinned by commit and version (a bare git dependency is a wildcard to cargo-deny).
-eon-browser-core = { git = "https://github.com/EON-Extensible-Open-Network/eon-browser-core", rev = "cf58ed0f19644c06c32618e5de6d208a679f3ea6", version = "0.0.0-alpha" }
+eon-browser-core = { git = "https://github.com/EON-Extensible-Open-Network/eon-browser-core", rev = "c65c58bc411f2b2ba53e0d47c04f23001415462b", version = "0.0.0-alpha" }
 # The engine (madde 50a). Pinned exactly: its API breaks every month.
 # Default features minus devtools (no debugging server can be opened), plus what sites
 # need that the defaults leave out: Web Crypto (sign-in pages) and Brotli streams.

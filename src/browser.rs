@@ -365,6 +365,52 @@ impl Browser {
         }
     }
 
+    /// Bring bookmarks (and history, outside a private window) over from the `i`th browser
+    /// profile found on this computer; what to tell the person.
+    fn import_from(&self, i: &str, bookmarks: bool, history: bool) -> String {
+        let found = crate::paths::import_sources();
+        let Some(f) = i.parse::<usize>().ok().and_then(|i| found.get(i).cloned()) else {
+            return "That browser is no longer there.".to_string();
+        };
+        let several = found.iter().filter(|x| x.browser == f.browser).count() > 1;
+        let label = f.label(several);
+        let what = eon_browser_core::import::What {
+            bookmarks,
+            history: history && !self.private,
+        };
+        match eon_browser_core::import::import(&self.profile, &f, &label, what, now()) {
+            Ok(s) => format!(
+                "From {label}: {} bookmarks in {} folders, {} history pages.",
+                s.bookmarks, s.folders, s.pages
+            ),
+            Err(e) => format!("{label}: {e}"),
+        }
+    }
+
+    /// Every bookmark and folder in order, with its depth, for the bookmarks page.
+    fn bookmark_tree(&self) -> Vec<(usize, eon_browser_core::profile::Bookmark)> {
+        fn walk(
+            p: &eon_browser_core::profile::Profile,
+            parent: Option<i64>,
+            depth: usize,
+            out: &mut Vec<(usize, eon_browser_core::profile::Bookmark)>,
+        ) {
+            if depth > 16 || out.len() > 20_000 {
+                return;
+            }
+            for b in p.bookmarks(parent).unwrap_or_default() {
+                let (folder, id) = (b.url.is_none(), b.id);
+                out.push((depth, b));
+                if folder {
+                    walk(p, Some(id), depth + 1, out);
+                }
+            }
+        }
+        let mut out = Vec::new();
+        walk(&self.profile, None, 0, &mut out);
+        out
+    }
+
     /// Ask the interface to open the main menu (`Alt+F`).
     pub fn open_menu(&self) {
         if let Some(ui) = self.chrome_view() {
@@ -1013,6 +1059,7 @@ impl Browser {
     }
 
     /// Act on an own page's link (`/choose`, `/proceed`, `/allow-http`).
+    #[allow(clippy::too_many_lines)] // one match over the own pages' actions, each short
     fn act(&self, view: &WebView, url: &Url) {
         let q = |name: &str| {
             url.query_pairs()
@@ -1084,6 +1131,12 @@ impl Browser {
                 };
                 let _ = self.profile.clear_history(since);
                 view.load(pages::url("/history"));
+            }
+            "/do-import" => {
+                let message = self.import_from(&q("i"), q("bookmarks") == "1", q("history") == "1");
+                let mut next = pages::url("/import");
+                next.query_pairs_mut().append_pair("done", &message);
+                view.load(next);
             }
             "/welcomed" => {
                 self.settings.borrow_mut().welcomed = true;
@@ -1213,8 +1266,34 @@ impl Browser {
             );
             return;
         }
+        if url.path() == "/import" {
+            let found = crate::paths::import_sources();
+            let several = |b: &str| found.iter().filter(|f| f.browser == b).count() > 1;
+            let list: Vec<(String, String)> = found
+                .iter()
+                .map(|f| {
+                    let detail = match f.family {
+                        eon_browser_core::import::Family::Chromium => "Chromium family",
+                        eon_browser_core::import::Family::Firefox => "Firefox family",
+                    };
+                    (f.label(several(&f.browser)), detail.to_string())
+                })
+                .collect();
+            let done = url
+                .query_pairs()
+                .find(|(k, _)| k == "done")
+                .map(|(_, v)| v.into_owned());
+            let html = pages::import(&list, done.as_deref());
+            respond(
+                load,
+                StatusCode::OK,
+                "text/html; charset=utf-8",
+                html.into_bytes(),
+            );
+            return;
+        }
         if url.path() == "/bookmarks" {
-            let html = pages::bookmarks(&self.profile.bookmarks(None).unwrap_or_default());
+            let html = pages::bookmarks(&self.bookmark_tree());
             respond(
                 load,
                 StatusCode::OK,

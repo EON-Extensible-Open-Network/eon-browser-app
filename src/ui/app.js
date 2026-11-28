@@ -390,6 +390,7 @@ function commands() {
     { title: 'Extensions', run: { op: 'open', page: 'extensions' } },
     { title: 'History', hint: 'Ctrl H', run: { op: 'open', page: 'history' } },
     { title: 'Bookmarks', run: { op: 'open', page: 'bookmarks' } },
+    { title: 'Import bookmarks and history from another browser', run: { op: 'open', page: 'import' } },
     { title: 'Vertical tabs', run: { op: 'panel', name: 'vertical' } },
     { title: 'Tabs on top', run: { op: 'panel', name: 'top' } },
   ];
@@ -412,6 +413,7 @@ function menuItems() {
     { title: 'History', hint: 'Ctrl+H', run: { op: 'open', page: 'history' } },
     { title: 'Bookmarks', run: { op: 'open', page: 'bookmarks' } },
     { title: 'Extensions', run: { op: 'open', page: 'extensions' } },
+    { title: 'Import from another browser', run: { op: 'open', page: 'import' } },
     { sep: true },
     { title: 'Shield', hint: state && state.shields ? state.blocked + ' blocked' : '', run: { op: 'panel', name: 'shield' }, focus: 'chrome' },
     { title: 'Connection: Tor and proxy', hint: routeName(), run: { op: 'panel', name: 'route' }, focus: 'chrome' },
