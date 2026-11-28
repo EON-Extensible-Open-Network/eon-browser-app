@@ -450,8 +450,9 @@ pub fn run(report_path: &Path) -> Result<u32, String> {
     );
     let ua = s(run.page_eval("navigator.userAgent"));
     r.check(
-        "the user agent is Firefox ESR's, without Servo's token",
-        ua == fingerprint::user_agent(Platform::current()),
+        "the user agent names its engine (Google's sign-in rejects a disguised one)",
+        ua == fingerprint::user_agent(Platform::current(), crate::engine::ENGINE_TOKEN)
+            && ua.contains(" Servo/"),
         &ua,
     );
     let gpc = s(run.page_eval("String(navigator.globalPrivacyControl)"));
@@ -685,6 +686,118 @@ pub fn run(report_path: &Path) -> Result<u32, String> {
     std::fs::write(report_path, &r.text).map_err(|e| e.to_string())?;
     print!("{}", r.text);
     Ok(r.failed)
+}
+
+/// `--probe-signin`: Google's sign-in, offscreen, with a made-up address. Returns the user
+/// agent the page saw and what the page said after "Next" ("Couldn't find your Google
+/// Account" means the browser passed Google's check; "This browser or app may not be
+/// secure" means it did not). Real network; no window; nothing saved.
+#[allow(clippy::too_many_lines)] // one scenario: load, type, submit, read
+pub fn probe_signin(address: &str) -> Result<String, String> {
+    crate::engine::install_crypto();
+    let data = std::env::temp_dir().join(format!("eon-browser-probe-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&data);
+    let (tx, rx) = channel();
+    let page_ctx = Rc::new(
+        SoftwareRenderingContext::new(PhysicalSize::new(1280, 900))
+            .map_err(|e| format!("{e:?}"))?,
+    );
+    let ui_ctx = Rc::new(
+        SoftwareRenderingContext::new(PhysicalSize::new(1280, 900))
+            .map_err(|e| format!("{e:?}"))?,
+    );
+    let overlay_ctx = Rc::new(
+        SoftwareRenderingContext::new(PhysicalSize::new(400, 300)).map_err(|e| format!("{e:?}"))?,
+    );
+    let _ = page_ctx.make_current();
+    let route = crate::route_client::RouteClient::start(&data.join("tor")).map(std::sync::Arc::new);
+    let servo = crate::engine::builder(
+        true,
+        &data,
+        route.as_ref().map(|r| r.proxy_uri()),
+        Box::new(Waker(tx)),
+    )
+    .build();
+    let headless = Headless::default();
+    let redraw = headless.redraw.clone();
+    let (page_area, overlay_area) = (headless.page.clone(), headless.overlay.clone());
+    let browser = Browser::new(
+        servo,
+        page_ctx.clone(),
+        1.0,
+        Box::new(headless),
+        Options {
+            private: true,
+            data: data.clone(),
+            fixtures: None,
+            rules: None,
+            route,
+        },
+    );
+    browser.attach_chrome(ui_ctx.clone());
+    browser.open_start(Url::parse("https://accounts.google.com/").ok());
+    let run = Run {
+        browser,
+        rx,
+        redraw,
+        _contexts: (ui_ctx, page_ctx, overlay_ctx),
+        page_area,
+        overlay_area,
+    };
+    let field = "document.querySelector('#identifierId, input[type=email]')";
+    let shots = std::env::var_os("EON_PROBE_SHOTS").map(std::path::PathBuf::from);
+    let shot = |run: &Run, name: &str| {
+        if let (Some(dir), Some(v)) = (&shots, run.page()) {
+            if let Some(img) = run.screenshot(&v) {
+                let _ = img.save(dir.join(name));
+            }
+        }
+    };
+    run.pump_until(
+        || s(run.page_eval(&format!("String(!!{field})"))) == "true",
+        Duration::from_secs(40),
+    );
+    run.settle(2000);
+    shot(&run, "probe-1-loaded.png");
+    let found = s(run.page_eval(&format!("String(!!{field})")));
+    let ua = s(run.page_eval("navigator.userAgent"));
+    let _ = run.page_eval(&format!("{field} && {field}.focus(); 'focused'"));
+    run.settle(500);
+    let page = run.page().ok_or("no page")?;
+    for c in address.chars() {
+        key(&page, &c.to_string(), Code::Unidentified);
+    }
+    run.settle(300);
+    let entered = s(run.page_eval(&format!("{field} ? {field}.value : '(no field)'")));
+    shot(&run, "probe-2-typed.png");
+    for state in [KeyState::Down, KeyState::Up] {
+        page.notify_input_event(InputEvent::Keyboard(KeyboardEvent::new_without_event(
+            state,
+            Key::Named(servo::NamedKey::Enter),
+            Code::Enter,
+            Location::Standard,
+            Modifiers::empty(),
+            false,
+            false,
+        )));
+    }
+    run.settle(12_000);
+    shot(&run, "probe-3-after.png");
+    let typed = s(run.page_eval(&format!("{field} ? {field}.value : '(no field)'")));
+    let said = s(run.page_eval("document.body ? document.body.innerText.slice(0, 600) : ''"));
+    let url = run.url();
+    run.browser.shutdown();
+    let Run {
+        browser,
+        _contexts: contexts,
+        ..
+    } = run;
+    drop(browser);
+    std::mem::forget(contexts);
+    let _ = std::fs::remove_dir_all(&data);
+    Ok(format!(
+        "user agent: {ua}\nfield found: {found}\ntyped: {entered}\nfield after: {typed}\nurl: {url}\npage:\n{said}"
+    ))
 }
 
 /// The route process: present, quiet until asked, closed to other programs, and a working

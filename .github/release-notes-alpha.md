@@ -20,6 +20,9 @@ not a system webview. This is an **early alpha** (plan madde 50).
 - **A window you already know** (from v0.0.5): tabs on top with site icons, the menu `⋮` at
   the right (`Alt+F`), a short welcome the first time; vertical tabs if you prefer them.
 - **YouTube opens** (from v0.0.5); its videos do not play yet (no video support yet).
+- **Google sign-in (Gmail and the rest) is accepted** (from v0.0.6): the browser names its
+  engine honestly instead of claiming to be Firefox. Google may ask for a CAPTCHA the first
+  time.
 
 - **Extensions from other browsers** (from v0.0.2, first stage): install a Chrome `.crx`,
   a Firefox `.xpi` or a folder with `eon-browser --install-extension <file>`; it shows what

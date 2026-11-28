@@ -8,8 +8,12 @@ use std::path::Path;
 use eon_browser_core::fingerprint::{self, Platform};
 use servo::{EventLoopWaker, Opts, Preferences, ServoBuilder};
 
+/// The engine's own token in the user agent (madde 50f: honest about the engine).
+pub const ENGINE_TOKEN: &str = "Servo/0.8.0";
+
 /// A builder for the engine. A private window keeps cookies and storage in memory only;
-/// otherwise they live in `data/engine`. The user agent is Firefox ESR's (madde 50f).
+/// otherwise they live in `data/engine`. The user agent names Servo and keeps Firefox
+/// ESR's compatibility tokens (madde 50f, amended 28 November).
 /// `proxy` is the route process's address (madde 50k): every connection goes through it.
 pub fn builder(
     private: bool,
@@ -25,7 +29,11 @@ pub fn builder(
         opts.config_dir = Some(data.join("engine"));
     }
     let prefs = Preferences {
-        user_agent: fingerprint::user_agent(Platform::current()),
+        // `EON_BROWSER_UA` replaces it for diagnosis only (`--probe-signin`).
+        user_agent: std::env::var("EON_BROWSER_UA")
+            .ok()
+            .filter(|u| !u.is_empty())
+            .unwrap_or_else(|| fingerprint::user_agent(Platform::current(), ENGINE_TOKEN)),
         // WebGPU stays off: attack surface and an unstudied fingerprinting surface.
         dom_webgpu_enabled: false,
         network_http_proxy_uri: proxy.unwrap_or_default().to_string(),

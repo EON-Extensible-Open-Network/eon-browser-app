@@ -97,6 +97,24 @@ fn main() -> ExitCode {
                     }
                 };
             }
+            "--probe-signin" => {
+                // Diagnosis, offscreen: does Google's sign-in accept this browser? Types a
+                // made-up address (never a real one) and prints what the page says.
+                let address = args
+                    .get(i + 1)
+                    .cloned()
+                    .unwrap_or_else(|| "eon-browser-probe-nobody@gmail.com".into());
+                return match selftest::probe_signin(&address) {
+                    Ok(text) => {
+                        println!("{text}");
+                        ExitCode::SUCCESS
+                    }
+                    Err(e) => {
+                        eprintln!("eon-browser: probe could not run: {e}");
+                        ExitCode::from(2)
+                    }
+                };
+            }
             "--install-extension" => {
                 return install_extension(args.get(i + 1).map(PathBuf::from));
             }

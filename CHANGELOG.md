@@ -5,6 +5,22 @@ SPDX-FileCopyrightText: 2026 EON contributors
 
 # Changelog
 
+## v0.0.6 — 28 November 2026
+
+**Signing in to Google works again** (the owner could not reach their mail: "This browser
+or app may not be secure"). The cause, measured rather than guessed: the user agent named
+Firefox ESR and dropped Servo's token (madde 50f's first version), and Google's sign-in,
+which looks at what the engine does, rejected a browser claiming to be another. A new
+offscreen diagnosis, `--probe-signin`, loads Google's sign-in, types a made-up address and
+reads the answer: with the borrowed user agent it was rejected 3 times in 4; with the
+honest one, `… rv:153.0) Servo/0.8.0 Firefox/153.0` (what Servo itself sends), never —
+Google went on to its usual CAPTCHA, which a person solves. The user agent is now the
+honest one (madde 50f amended). Servo was recognisable from its behaviour anyway, so the
+disguise had fooled header checks only.
+
+`RUST_LOG` and the probe are for diagnosis; `EON_BROWSER_UA` replaces the user agent for
+the probe only.
+
 ## v0.0.5 — 28 November 2026
 
 **Familiar first** (the owner's request: easy to get used to). Someone coming from
