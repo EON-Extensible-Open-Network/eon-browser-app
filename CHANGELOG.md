@@ -5,6 +5,53 @@ SPDX-FileCopyrightText: 2026 EON contributors
 
 # Changelog
 
+## v0.0.8 — 29 November 2026
+
+**Video and sound, and the sites people use most** (the owner: Reels did not play, YouTube
+and search had problems; "start with what people use most"). Priorities come from
+Similarweb and Semrush 2026 for the world and Turkey: search, video, mail, social,
+assistants, shopping, the state. A new offscreen diagnosis, `--compat <folder>`, opens 27
+of those sites through the real network (at most 1 MB/s), presses play where there is a
+video, and writes a screenshot, what the page shows, whether time moves in its videos and
+its console errors. Before and after, measured with it:
+
+- **Video and audio on Windows** through GStreamer 1.26.11 (Servo's media back end). Its
+  libraries ship beside the executable (about 48 MB unpacked: Servo's 36 plugins and the
+  47 libraries they use; `GSTREAMER.txt` says where their source is). MP4, WebM, Ogg; HLS
+  is not there yet. Measured: **TikTok** plays, **Instagram Reels** decode and play,
+  GitHub's 4K videos and a plain MP4 play. Linux and macOS get it once their packages can
+  carry GStreamer too; a binary linked to it would not even start without it.
+- **Pages that stayed blank now draw.** Servo leaves several web features off by default;
+  the ones sites stop without are on: IndexedDB (`indexedDB is not defined` blanked
+  TikTok, WhatsApp, Outlook and others), IntersectionObserver, FontFace, multicolumn
+  layout, variable fonts, `execCommand` (mail editors), the Permissions and Storage APIs,
+  OffscreenCanvas. Anything that would need a permission prompt we do not have yet
+  (notifications, reading the clipboard) stays off. **Google search**, **TikTok**,
+  **Reddit** (past its script check) and **YouTube's front page** now show their content.
+  Sahibinden gets past its "one moment" page but lands on its sign-in page.
+- **Instagram no longer stops the browser.** Its deep page structure overflowed the style
+  threads' 512 KiB stacks ("StyleThread has overflowed its stack"); they get 4 MiB of
+  address space now.
+
+**A private window keeps site storage to itself.** With IndexedDB on, a private session
+wrote YouTube's databases into `bottles\` in whatever folder the browser was started from:
+Servo 0.8 lets go of its temporary storage folder as soon as it makes it. A private
+session now has its own folder in the system's temporary folder, removed when the browser
+closes (and at the next start after a crash). A self-test check writes to IndexedDB in a
+private session and fails if anything lands outside that folder; it failed before the fix.
+To report to Servo.
+
+**The browser always exits.** After a long session (27 heavy sites, video playing) one of
+Servo's threads never returned and the process outlived its window. Once the session is
+saved, closing gives the engine five seconds, then ends the process.
+
+**Not yet, said plainly:** YouTube's videos. YouTube streams through Media Source
+Extensions, which Servo 0.8 does not have; the page now opens and shows the player instead
+of "your browser cannot play this video", but the video does not start. That is the next
+piece of work. Twitch (HLS) does not play either. WebGL stays off: offscreen it crashed the
+process creating a device for YouTube's front page, so it waits until a real window has
+run it.
+
 ## v0.0.7 — 28 November 2026
 
 **Bring your data over** (the owner's request: everything in a person's old browser should

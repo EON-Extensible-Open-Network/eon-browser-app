@@ -202,6 +202,21 @@ impl Run {
     }
 }
 
+/// Whether a file named `name` is anywhere under `dir` (to `depth` levels).
+fn find_named(dir: &Path, name: &str, depth: u32) -> bool {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return false;
+    };
+    entries.flatten().any(|e| {
+        let path = e.path();
+        if path.is_dir() {
+            depth > 0 && find_named(&path, name, depth - 1)
+        } else {
+            e.file_name() == name
+        }
+    })
+}
+
 fn s(v: Option<JSValue>) -> String {
     match v {
         Some(JSValue::String(s)) => s,
@@ -254,6 +269,7 @@ pub fn run(report_path: &Path) -> Result<u32, String> {
     crate::engine::install_crypto();
     let data = std::env::temp_dir().join(format!("eon-browser-selftest-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&data);
+    crate::engine::remove_private_storage();
     // Another browser's profile for the import checks, set before any thread starts.
     let import_root = data.join("other-browser");
     std::env::set_var("EON_BROWSER_IMPORT_ROOT", &import_root);
@@ -278,6 +294,7 @@ pub fn run(report_path: &Path) -> Result<u32, String> {
         &data,
         route.as_ref().map(|r| r.proxy_uri()),
         Box::new(Waker(tx)),
+        false, // offscreen: surfman cannot open a WebGL device on a software context
     )
     .build();
     let mut fixtures = Fixtures::default();
@@ -562,6 +579,27 @@ pub fn run(report_path: &Path) -> Result<u32, String> {
         &run.url(),
     );
 
+    // --- a private session's site storage stays in its own folder ----------------------
+    // Servo 0.8 lost its temporary storage folder and wrote IndexedDB files into the
+    // folder the browser was started from (engine::builder says how; 29 Nov 2026).
+    run.browser.go("https://site.example/");
+    run.wait_url("https://site.example/");
+    let _ = run.page_eval(
+        "(() => { const r = indexedDB.open('eon-selftest', 1);          r.onupgradeneeded = () => r.result.createObjectStore('s');          r.onsuccess = () => { const t = r.result.transaction('s', 'readwrite');          t.objectStore('s').put('kept', 'k'); t.oncomplete = () => { window.idbDone = 1; }; };          return 1; })()",
+    );
+    run.pump_until(
+        || s(run.page_eval("String(window.idbDone || 0)")) == "1",
+        Duration::from_secs(15),
+    );
+    let own = std::env::temp_dir().join(format!("eon-browser-private-{}", std::process::id()));
+    let in_own = find_named(&own, "indexeddb.sqlite", 8);
+    let stray = std::env::current_dir().is_ok_and(|cwd| cwd.join("bottles").exists());
+    r.check(
+        "a private session's IndexedDB stays in its own temporary folder, not the working folder",
+        in_own && !stray,
+        &format!("in its folder: {in_own}, stray bottles: {stray}"),
+    );
+
     // --- pages cannot act for the person ----------------------------------------------
     run.browser.go("https://site.example/");
     run.wait_url("https://site.example/");
@@ -686,6 +724,7 @@ pub fn run(report_path: &Path) -> Result<u32, String> {
     // asserts when a context that is not current is torn down after another one.
     std::mem::forget(contexts);
     let _ = std::fs::remove_dir_all(&data);
+    crate::engine::remove_private_storage();
     let _ = writeln!(r.text, "\n{} failed", r.failed);
     std::fs::write(report_path, &r.text).map_err(|e| e.to_string())?;
     print!("{}", r.text);
@@ -701,6 +740,7 @@ pub fn probe_signin(address: &str) -> Result<String, String> {
     crate::engine::install_crypto();
     let data = std::env::temp_dir().join(format!("eon-browser-probe-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&data);
+    crate::engine::remove_private_storage();
     let (tx, rx) = channel();
     let page_ctx = Rc::new(
         SoftwareRenderingContext::new(PhysicalSize::new(1280, 900))
@@ -720,6 +760,7 @@ pub fn probe_signin(address: &str) -> Result<String, String> {
         &data,
         route.as_ref().map(|r| r.proxy_uri()),
         Box::new(Waker(tx)),
+        false, // offscreen: surfman cannot open a WebGL device on a software context
     )
     .build();
     let headless = Headless::default();
@@ -799,9 +840,208 @@ pub fn probe_signin(address: &str) -> Result<String, String> {
     drop(browser);
     std::mem::forget(contexts);
     let _ = std::fs::remove_dir_all(&data);
+    crate::engine::remove_private_storage();
     Ok(format!(
         "user agent: {ua}\nfield found: {found}\ntyped: {entered}\nfield after: {typed}\nurl: {url}\npage:\n{said}"
     ))
+}
+
+/// The sites people use most (Similarweb and Semrush 2026, the world and Turkey; Gmail is
+/// a sixth of desktop browsing time), in priority order: search, video, mail, social,
+/// assistants, shopping and the state.
+const COMPAT_SITES: &[&str] = &[
+    "https://www.google.com/search?q=hava+durumu+istanbul",
+    "https://www.youtube.com/",
+    "https://www.youtube.com/watch?v=jNQXAC9IVRw",
+    // A plain MP4 in a <video> tag: media working at all, apart from any site's player.
+    "https://www.w3schools.com/html/html5_video.asp",
+    "https://www.instagram.com/",
+    "https://www.instagram.com/reels/",
+    "https://www.facebook.com/",
+    "https://x.com/",
+    "https://www.tiktok.com/explore",
+    "https://web.whatsapp.com/",
+    "https://chatgpt.com/",
+    "https://mail.google.com/",
+    "https://outlook.live.com/",
+    "https://www.trendyol.com/",
+    "https://www.sahibinden.com/",
+    "https://www.turkiye.gov.tr/",
+    "https://yandex.com.tr/",
+    "https://tr.wikipedia.org/wiki/T%C3%BCrkiye",
+    "https://www.reddit.com/",
+    "https://www.amazon.com.tr/",
+    "https://www.twitch.tv/",
+    "https://open.spotify.com/",
+    "https://www.bing.com/search?q=hava+durumu",
+    "https://duckduckgo.com/?q=hava+durumu",
+    "https://github.com/",
+    "https://eksisozluk.com/",
+    "https://www.hurriyet.com.tr/",
+];
+
+/// `--compat <folder>`: each of [`COMPAT_SITES`] loaded offscreen through the real
+/// network (at most 1 MB/s, so a game on the same line keeps its ping), with a screenshot,
+/// what the page shows, its videos and its console errors, into `report.txt`.
+#[allow(clippy::too_many_lines)] // one loop, read top to bottom
+pub fn compat(out: &Path) -> Result<(), String> {
+    crate::engine::install_crypto();
+    std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
+    let data = std::env::temp_dir().join(format!("eon-browser-compat-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&data);
+    crate::engine::remove_private_storage();
+    let (tx, rx) = channel();
+    let size = PhysicalSize::new(1280, 900);
+    let page_ctx = Rc::new(SoftwareRenderingContext::new(size).map_err(|e| format!("{e:?}"))?);
+    let ui_ctx = Rc::new(SoftwareRenderingContext::new(size).map_err(|e| format!("{e:?}"))?);
+    let overlay_ctx = Rc::new(
+        SoftwareRenderingContext::new(PhysicalSize::new(400, 300)).map_err(|e| format!("{e:?}"))?,
+    );
+    let _ = page_ctx.make_current();
+    let route = crate::route_client::RouteClient::start(&data.join("tor")).map(std::sync::Arc::new);
+    if let Some(r) = &route {
+        r.set_limits(1024, 256);
+    }
+    let servo = crate::engine::builder(
+        true,
+        &data,
+        route.as_ref().map(|r| r.proxy_uri()),
+        Box::new(Waker(tx)),
+        false, // offscreen: surfman cannot open a WebGL device on a software context
+    )
+    .build();
+    // Servo's own log on stderr, when asked for (`RUST_LOG=…`), as in the window.
+    if std::env::var_os("RUST_LOG").is_some() {
+        servo.setup_logging();
+    }
+    let headless = Headless::default();
+    let redraw = headless.redraw.clone();
+    let (page_area, overlay_area) = (headless.page.clone(), headless.overlay.clone());
+    let browser = Browser::new(
+        servo,
+        page_ctx.clone(),
+        1.0,
+        Box::new(headless),
+        Options {
+            private: true,
+            data: data.clone(),
+            fixtures: None,
+            rules: None,
+            route,
+        },
+    );
+    browser.attach_chrome(ui_ctx.clone());
+    browser.open_start(None);
+    let run = Run {
+        browser,
+        rx,
+        redraw,
+        _contexts: (ui_ctx, page_ctx, overlay_ctx),
+        page_area,
+        overlay_area,
+    };
+    // The start page first: a site asked for while it is still loading was replaced by it
+    // (the first run measured the new tab instead of Google).
+    run.pump_until(
+        || {
+            run.page()
+                .is_some_and(|v| v.load_status() == servo::LoadStatus::Complete)
+        },
+        Duration::from_secs(20),
+    );
+    let mut report = String::new();
+    // `EON_COMPAT_ONLY=youtube` reruns the sites whose address contains that text.
+    let only = std::env::var("EON_COMPAT_ONLY").unwrap_or_default();
+    for (n, site) in COMPAT_SITES.iter().enumerate() {
+        if !site.contains(only.as_str()) {
+            continue;
+        }
+        *run.browser.console.borrow_mut() = Some(Vec::new());
+        let started = Instant::now();
+        let before = run.url();
+        run.browser.go(site);
+        // The new page, not the one still showing: its address changes first.
+        run.pump_until(|| run.url() != before, Duration::from_secs(20));
+        let loaded = run.pump_until(
+            || {
+                run.page().is_some_and(|v| {
+                    v.load_status() == servo::LoadStatus::Complete && run.url() != before
+                })
+            },
+            Duration::from_secs(40),
+        );
+        let secs = started.elapsed().as_secs_f32();
+        run.settle(5000);
+        let host = Url::parse(site)
+            .ok()
+            .and_then(|u| u.host_str().map(str::to_owned))
+            .unwrap_or_default();
+        let shot = out.join(format!("{n:02}-{host}.png"));
+        let blank = run
+            .page()
+            .and_then(|v| run.screenshot(&v))
+            .map_or(1.0, |img| {
+                let total = img.pixels().len().max(1);
+                let white = img
+                    .pixels()
+                    .filter(|p| p.0[0] > 245 && p.0[1] > 245 && p.0[2] > 245)
+                    .count();
+                let _ = img.save(&shot);
+                white as f32 / total as f32
+            });
+        let facts = s(run.page_eval(
+            "(() => { const v = [...document.querySelectorAll('video')];              return JSON.stringify({ title: document.title.slice(0, 80),                text: (document.body ? document.body.innerText.length : 0),                videos: v.length,                playing: v.filter(x => !x.paused && x.readyState > 2).length,                videoSrc: v.slice(0, 2).map(x => (x.currentSrc || x.src || '').slice(0, 60)),                mse: typeof MediaSource,                canMp4: document.createElement('video').canPlayType('video/mp4; codecs=\"avc1.42E01E\"'),                canHls: document.createElement('video').canPlayType('application/vnd.apple.mpegurl') }); })()",
+        ));
+        // Press play the way a person would (the player's own button), then ask each video
+        // directly, and see whether time moves.
+        let _ = run.page_eval(
+            "(() => { const b = document.querySelector('.ytp-large-play-button, .ytp-play-button, \
+             [aria-label=Play], [aria-label=Oynat]'); if (b) b.click(); \
+             document.querySelectorAll('video').forEach(v => { try { const p = v.play(); \
+             if (p && p.catch) p.catch(() => {}); } catch (e) {} }); return 1; })()",
+        );
+        run.settle(10_000);
+        let media = s(run.page_eval(
+            "JSON.stringify([...document.querySelectorAll('video, audio')].slice(0, 3).map(v => ({ \
+             t: Math.round(v.currentTime * 10) / 10, ready: v.readyState, net: v.networkState, \
+             paused: v.paused, err: v.error ? v.error.code + ' ' + (v.error.message || '') : null, \
+             src: (v.currentSrc || '').slice(0, 40), w: v.videoWidth })))",
+        ));
+        let console = run.browser.console.borrow_mut().take().unwrap_or_default();
+        let _ = writeln!(
+            report,
+            "## {site}
+loaded: {loaded} in {secs:.1}s · now at {}
+blank: {:.0}%
+{facts}
+after play: {media}
+console ({}):",
+            run.url(),
+            blank * 100.0,
+            console.len()
+        );
+        for line in console.iter().take(12) {
+            let _ = writeln!(report, "  {line}");
+        }
+        let _ = writeln!(report);
+        let _ = std::fs::write(out.join("report.txt"), &report);
+        println!(
+            "{n:02} {site}: loaded={loaded} blank={:.0}% {facts}",
+            blank * 100.0
+        );
+    }
+    run.browser.shutdown();
+    crate::browser::exit_if_teardown_hangs(); // the report is written
+    let Run {
+        browser,
+        _contexts: contexts,
+        ..
+    } = run;
+    drop(browser);
+    std::mem::forget(contexts);
+    let _ = std::fs::remove_dir_all(&data);
+    crate::engine::remove_private_storage();
+    Ok(())
 }
 
 /// The route process: present, quiet until asked, closed to other programs, and a working

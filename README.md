@@ -57,8 +57,9 @@ until you open a page. Windows, Linux and macOS. **Early alpha.**
 ## What it does not do yet
 
 **Not sandboxed on Windows** (Servo does not yet isolate pages the way Chrome and Firefox
-do) — not for banking yet. **No video or audio** yet, **no DRM** ever. Some sites
-break. No bookmarks bar, downloads, permission prompts or sync yet; extensions are at their first stage. The roadmap
+do) — not for banking yet. Video and sound work on Windows (GStreamer, since v0.0.8), not
+yet on Linux and macOS; YouTube's videos and live streams (HLS) do not play yet; no WebGL;
+**no DRM** ever. Some sites break. No bookmarks bar, downloads, permission prompts or sync yet; extensions are at their first stage. The roadmap
 is [`eon-docs/browser/plan.md`](https://github.com/EON-Extensible-Open-Network/eon-docs/blob/main/browser/plan.md).
 
 ## How it is built
@@ -75,6 +76,8 @@ page asking is itself one of them, so no site can change a setting.
 eon-browser [address]          the window: the last session, or the address
 eon-browser --private          a private window: nothing written to disk
 eon-browser --selftest <file>  the promises, checked offscreen with the real engine; no network
+eon-browser --compat <folder>  diagnosis: the most used sites, opened offscreen through the
+                               network (1 MB/s at most), with screenshots and a report
 ```
 
 Data lives in `eon-browser-data/` beside the executable (`EON_BROWSER_DATA` overrides).
@@ -86,12 +89,12 @@ Arti and Servo cannot share one feature-unified build (see `route/Cargo.toml`).
 
 ## Checks
 
-`cargo test`, and `--selftest`: 54 checks through the real engine against pages the
+`cargo test`, and `--selftest`: 59 checks through the real engine against pages the
 browser serves itself — blocking, element hiding, link cleaning, HTTPS-only, the user agent,
 GPC, keyboard (Turkish letters) and wheel input, the bar, the own pages, that a site
 can neither reach the bar's bridge nor choose your search engine, the route through a
 SOCKS5 proxy, sleeping tabs, the limiters, the monitor, the menu, the command bar and the
-first-run welcome. Emptying the rules makes
+first-run welcome, and bookmarks brought over from another browser. Emptying the rules makes
 six of them fail, as they should.
 
 ## Licence

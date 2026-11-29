@@ -19,7 +19,11 @@ not a system webview. This is an **early alpha** (plan madde 50).
   computer only.
 - **A window you already know** (from v0.0.5): tabs on top with site icons, the menu `⋮` at
   the right (`Alt+F`), a short welcome the first time; vertical tabs if you prefer them.
-- **YouTube opens** (from v0.0.5); its videos do not play yet (no video support yet).
+- **YouTube opens** (from v0.0.5); its videos do not play yet (it needs Media Source
+  Extensions, which the engine does not have yet).
+- **Video and sound on Windows** (from v0.0.8): TikTok, Instagram Reels, MP4 and WebM in
+  pages play. Linux and macOS next. Several pages that stayed blank (Google search, TikTok,
+  Reddit, YouTube's front page) now show their content.
 - **Google sign-in (Gmail and the rest) is accepted** (from v0.0.6): the browser names its
   engine honestly instead of claiming to be Firefox. Google may ask for a CAPTCHA the first
   time.
@@ -35,11 +39,13 @@ not a system webview. This is an **early alpha** (plan madde 50).
 **What it does not do yet — read before using it**
 - **Not sandboxed on Windows.** Servo does not yet isolate pages from each other or from your
   computer the way Chrome and Firefox do. Do not use it for banking or anything sensitive yet.
-- **No video or audio** yet (planned next, with WebGL). **No DRM**, ever: Netflix and similar will not play.
+- **No video or audio on Linux and macOS** yet; on Windows, no YouTube videos and no live
+  streams (HLS) yet. No WebGL yet. **No DRM**, ever: Netflix and similar will not play.
 - Some sites render wrongly or not at all; Servo is younger than the big engines.
 - No bookmarks bar, downloads, permission prompts or sync yet.
 
 **Run it:** download the archive for your system, check it against `SHA256SUMS.txt`, and
-keep `eon-browser` and `eon-browser-route` in the same folder.
+keep every file of the archive in the same folder (on Windows the GStreamer libraries
+beside `eon-browser.exe` play video and sound).
 `eon-browser --selftest report.txt` checks what the browser promises, offscreen.
 On Windows, Smart App Control may block a downloaded unsigned program.

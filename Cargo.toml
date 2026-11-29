@@ -5,7 +5,7 @@
 name = "eon-browser"
 description = "EON Browser: a web browser on Servo, not Chromium. Blocking built in, no telemetry, no AI, no request until you open a page."
 # Tag v0.0.0 -> 0.0.0-alpha.
-version = "0.0.7-alpha"
+version = "0.0.8-alpha"
 edition = "2021"
 rust-version = "1.98"
 license = "GPL-3.0-or-later"
@@ -20,8 +20,10 @@ eon-browser-core = { git = "https://github.com/EON-Extensible-Open-Network/eon-b
 # The engine (madde 50a). Pinned exactly: its API breaks every month.
 # Default features minus devtools (no debugging server can be opened), plus what sites
 # need that the defaults leave out: Web Crypto (sign-in pages) and Brotli streams.
-# WebGPU stays out (attack surface; off by preference too). WebGL (it needs libclang to
-# build ANGLE's translator) and video through GStreamer come in v0.0.1.
+# WebGPU stays out (attack surface; off by preference too). WebGL stays out until a
+# hardware window has run it: offscreen, surfman crashed the whole process creating a
+# WebGL device for YouTube's front page (29 Nov 2026); it also needs libclang 19+.
+# Video and audio (GStreamer) are added for Windows below.
 servo = { version = "=0.8.0", default-features = false, features = ["bundled", "clipboard", "js_jit", "multiprocess", "subtlecrypto", "brotli-compression-stream"] }
 # The window and its events, on Windows, Linux and macOS. The version Servo's own
 # embedding example is written against.
@@ -44,11 +46,24 @@ image = { version = "0.25.10", default-features = false, features = ["png"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1"
 
+# <video> and <audio> through GStreamer (Servo's media back end), Windows first: its DLLs
+# ship beside the executable (packaging/gstreamer-windows-files.txt, the owner's approval
+# of 29 Nov 2026). Linux and macOS follow once their packages carry GStreamer too; a
+# binary linked to it would not even start on a machine without it.
+[target.'cfg(windows)'.dependencies]
+servo = { version = "=0.8.0", default-features = false, features = ["media-gstreamer"] }
+
 # Two programs, built in two cargo invocations (`-p eon-browser`, `-p eon-browser-route`):
 # see route/Cargo.toml for why they must not share one feature-unified build.
 [workspace]
 members = [".", "route"]
 resolver = "2"
+
+# Dependencies keep line tables only in debug builds: with Servo and GStreamer's full type
+# information the Windows linker stopped with LNK1318 (a PDB record limit, not size) on
+# 29 Nov 2026. Backtraces still name functions and lines.
+[profile.dev.package."*"]
+debug = "line-tables-only"
 
 [profile.release]
 lto = "thin"

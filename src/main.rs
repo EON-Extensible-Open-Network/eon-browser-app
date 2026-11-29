@@ -97,6 +97,19 @@ fn main() -> ExitCode {
                     }
                 };
             }
+            "--compat" => {
+                // Diagnosis, offscreen: how the most used sites load in this build.
+                let out = args
+                    .get(i + 1)
+                    .map_or_else(|| PathBuf::from("compat"), PathBuf::from);
+                return match selftest::compat(&out) {
+                    Ok(()) => ExitCode::SUCCESS,
+                    Err(e) => {
+                        eprintln!("eon-browser: compat could not run: {e}");
+                        ExitCode::from(2)
+                    }
+                };
+            }
             "--probe-signin" => {
                 // Diagnosis, offscreen: does Google's sign-in accept this browser? Types a
                 // made-up address (never a real one) and prints what the page says.
@@ -124,7 +137,11 @@ fn main() -> ExitCode {
         }
         i += 1;
     }
-    match window::run(private, start) {
+    let ran = window::run(private, start);
+    if private {
+        engine::remove_private_storage();
+    }
+    match ran {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("eon-browser: {e}");

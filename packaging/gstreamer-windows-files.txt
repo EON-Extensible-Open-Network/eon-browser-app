@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 EON contributors
+#
+# What the Windows release carries of GStreamer 1.26.11, beside eon-browser.exe.
+# plugin: Servo 0.8's own list (servo/gstreamer_plugin_lists, common + windows), loaded
+#         from the executable's folder. Without one, Servo falls back to a system search.
+# runtime: every DLL of the GStreamer package that the executable and those plugins
+#          import, followed transitively (dumpbin /dependents, 29 Nov 2026: 47 DLLs,
+#          39.8 MB; plugins 8 MB). Regenerate after a GStreamer or Servo upgrade.
+plugin gstcoreelements.dll
+plugin gstnice.dll
+plugin gstapp.dll
+plugin gstaudioconvert.dll
+plugin gstaudioresample.dll
+plugin gstgio.dll
+plugin gstogg.dll
+plugin gstopengl.dll
+plugin gstopus.dll
+plugin gstplayback.dll
+plugin gsttheora.dll
+plugin gsttypefindfunctions.dll
+plugin gstvideoconvertscale.dll
+plugin gstvolume.dll
+plugin gstvorbis.dll
+plugin gstaudiofx.dll
+plugin gstaudioparsers.dll
+plugin gstautodetect.dll
+plugin gstdeinterlace.dll
+plugin gstid3demux.dll
+plugin gstinterleave.dll
+plugin gstisomp4.dll
+plugin gstmatroska.dll
+plugin gstrtp.dll
+plugin gstrtpmanager.dll
+plugin gstvideofilter.dll
+plugin gstvpx.dll
+plugin gstwavparse.dll
+plugin gstaudiobuffersplit.dll
+plugin gstdtls.dll
+plugin gstid3tag.dll
+plugin gstproxy.dll
+plugin gstvideoparsersbad.dll
+plugin gstwebrtc.dll
+plugin gstlibav.dll
+plugin gstwasapi.dll
+runtime avcodec-61.dll
+runtime avfilter-10.dll
+runtime avformat-61.dll
+runtime avutil-59.dll
+runtime bz2.dll
+runtime ffi-7.dll
+runtime gio-2.0-0.dll
+runtime glib-2.0-0.dll
+runtime gmodule-2.0-0.dll
+runtime gobject-2.0-0.dll
+runtime graphene-1.0-0.dll
+runtime gstapp-1.0-0.dll
+runtime gstaudio-1.0-0.dll
+runtime gstbase-1.0-0.dll
+runtime gstcodecparsers-1.0-0.dll
+runtime gstcontroller-1.0-0.dll
+runtime gstfft-1.0-0.dll
+runtime gstgl-1.0-0.dll
+runtime gstnet-1.0-0.dll
+runtime gstpbutils-1.0-0.dll
+runtime gstplay-1.0-0.dll
+runtime gstreamer-1.0-0.dll
+runtime gstriff-1.0-0.dll
+runtime gstrtp-1.0-0.dll
+runtime gstsctp-1.0-0.dll
+runtime gstsdp-1.0-0.dll
+runtime gsttag-1.0-0.dll
+runtime gstvideo-1.0-0.dll
+runtime gstwebrtc-1.0-0.dll
+runtime gstwebrtcnice-1.0-0.dll
+runtime intl-8.dll
+runtime jpeg8.dll
+runtime libcrypto-3-x64.dll
+runtime libssl-3-x64.dll
+runtime nice-10.dll
+runtime ogg-0.dll
+runtime opus-0.dll
+runtime orc-0.4-0.dll
+runtime pcre2-8-0.dll
+runtime png16.dll
+runtime swresample-5.dll
+runtime swscale-8.dll
+runtime theoradec-1.dll
+runtime theoraenc-1.dll
+runtime vorbis-0.dll
+runtime vorbisenc-2.dll
+runtime z-1.dll

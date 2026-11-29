@@ -28,6 +28,10 @@ jobs:
           sudo apt-get install -y libx11-dev libxcursor-dev libxrandr-dev libxi-dev libxkbcommon-dev \
             libxkbcommon-x11-0 libwayland-dev libegl1-mesa-dev libgl1-mesa-dri libgles2-mesa-dev \
             libfontconfig1-dev libfreetype6-dev libdbus-1-dev libudev-dev
+      - name: GStreamer (Windows; Servo's media back end)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: packaging/gstreamer-windows.ps1 -Dest "$env:RUNNER_TEMP/gstreamer"
       - run: rustup show
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check

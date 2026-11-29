@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 EON contributors
+
+[env]
+# Servo's style threads get 512 KiB by default; Instagram's deep page structure overflowed
+# that and the whole browser stopped ("StyleThread has overflowed its stack", 29 Nov 2026).
+# Read by stylo at compile time (option_env!). Address space only, per style thread.
+SERVO_STYLE_THREAD_STACK_SIZE_KB = "4096"

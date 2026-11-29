@@ -1,0 +1,21 @@
+GStreamer in EON Browser for Windows
+====================================
+
+The DLL files beside eon-browser.exe whose names start with "gst", and the libraries they
+use (glib, gobject, gio, FFmpeg's avcodec/avformat/avutil/swresample, ogg, vorbis, opus,
+theora, vpx, nice, srtp, openssl and others), are GStreamer 1.26.11 as published by the
+GStreamer project:
+
+    https://gstreamer.freedesktop.org/data/pkg/windows/1.26.11/msvc/
+
+They play <video> and <audio> in web pages. They are unmodified, dynamically loaded, and
+distributed under their own licences, chiefly the GNU Lesser General Public License,
+version 2.1 or later. You may replace them with your own builds of the same version.
+
+Source code for every one of them:
+
+    https://gstreamer.freedesktop.org/src/
+    https://gitlab.freedesktop.org/gstreamer/gstreamer/-/tree/1.26.11
+    https://gitlab.freedesktop.org/gstreamer/cerbero/-/tree/1.26.11
+      (cerbero is the recipe set that builds the Windows packages, with the exact source
+       versions of every library above)

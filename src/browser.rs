@@ -166,6 +166,9 @@ pub struct Browser {
     /// Site icons for the tab strip as PNG, served to the interface at
     /// `ui.eon.invalid/favicon/<key>.png`; the key changes with the icon.
     favicons: RefCell<std::collections::HashMap<u64, Vec<u8>>>,
+    /// Pages' console errors and warnings, kept only when a diagnosis asks for them
+    /// (`--compat`); never in a normal window.
+    pub console: RefCell<Option<Vec<String>>>,
     next_favicon: Cell<u64>,
     monitor: RefCell<crate::monitor::Monitor>,
     sample: Cell<crate::monitor::Sample>,
@@ -281,6 +284,7 @@ impl Browser {
             extensions: RefCell::new(crate::extensions::Extensions::load(&options.data)),
             rules_override: options.rules.clone(),
             favicons: RefCell::new(std::collections::HashMap::new()),
+            console: RefCell::new(None),
             next_favicon: Cell::new(1),
             monitor: RefCell::new(crate::monitor::Monitor::default()),
             sample: Cell::new(crate::monitor::Sample::default()),
@@ -1604,6 +1608,21 @@ impl WebViewDelegate for Browser {
         self.set_favicon(&view);
     }
 
+    fn show_console_message(&self, _view: WebView, level: servo::ConsoleLogLevel, message: String) {
+        if let Some(log) = self.console.borrow_mut().as_mut() {
+            if matches!(
+                level,
+                servo::ConsoleLogLevel::Error | servo::ConsoleLogLevel::Warn
+            ) && log.len() < 400
+            {
+                log.push(format!(
+                    "{level:?}: {}",
+                    message.chars().take(300).collect::<String>()
+                ));
+            }
+        }
+    }
+
     fn notify_new_frame_ready(&self, view: WebView) {
         if self.active_view().is_some_and(|a| a.id() == view.id()) {
             self.host.redraw();
@@ -1901,4 +1920,20 @@ impl WebViewDelegate for Chrome {
             ),
         }
     }
+}
+
+/// Once the session and settings are saved, nothing is lost if the engine's teardown
+/// does not finish: after a long session (27 heavy sites, media playing) one of Servo's
+/// threads never returned and the process stayed behind its closed window (29 Nov 2026).
+/// Give the teardown five seconds, then end the process. Not for `--selftest`, whose exit
+/// code must stay its own.
+pub fn exit_if_teardown_hangs() {
+    let _ = std::thread::Builder::new()
+        .name("exit watchdog".into())
+        .spawn(|| {
+            std::thread::sleep(std::time::Duration::from_secs(5));
+            eprintln!("eon-browser: the engine did not finish closing in 5 s; exiting (everything was saved)");
+            crate::engine::remove_private_storage();
+            std::process::exit(0);
+        });
 }

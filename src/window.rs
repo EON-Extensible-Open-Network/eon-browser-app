@@ -33,6 +33,10 @@ use winit::window::{CursorIcon, Window, WindowId};
 use crate::browser::{Area, Browser, Host, Options};
 use crate::input;
 
+/// WebGL in the window: compiled in, refused until a hardware window has opened YouTube
+/// with it (offscreen, surfman crashed the process creating the device; see `engine`).
+const WEBGL_IN_WINDOW: bool = false;
+
 /// Where the page sits before the interface has said (CSS px): the sidebar's width and
 /// the bar's height of the default layout.
 const DEFAULT_PAGE: Area = Area {
@@ -322,6 +326,7 @@ impl App {
             &data,
             route.as_ref().map(|r| r.proxy_uri()),
             Box::new(Waker(self.proxy.clone())),
+            WEBGL_IN_WINDOW,
         )
         .build();
         // Servo's log, on stderr, only when asked for (`RUST_LOG=servo_net=debug`): for
@@ -403,6 +408,7 @@ impl ApplicationHandler<Wake> for App {
         match event {
             WindowEvent::CloseRequested => {
                 r.browser.shutdown();
+                crate::browser::exit_if_teardown_hangs();
                 event_loop.exit();
                 return;
             }
