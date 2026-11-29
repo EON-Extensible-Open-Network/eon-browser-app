@@ -63,6 +63,9 @@ pub fn builder(
         dom_permissions_enabled: true,
         dom_storage_manager_api_enabled: true,
         dom_offscreen_canvas_enabled: true,
+        // Media Source Extensions (patches/), where there is a media back end to feed:
+        // YouTube streams its video through them.
+        dom_media_source_extensions_enabled: cfg!(windows),
         network_http_proxy_uri: proxy.unwrap_or_default().to_string(),
         network_https_proxy_uri: proxy.unwrap_or_default().to_string(),
         network_http_no_proxy: String::new(),

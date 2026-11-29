@@ -952,7 +952,14 @@ pub fn compat(out: &Path) -> Result<(), String> {
     let mut report = String::new();
     // `EON_COMPAT_ONLY=youtube` reruns the sites whose address contains that text.
     let only = std::env::var("EON_COMPAT_ONLY").unwrap_or_default();
-    for (n, site) in COMPAT_SITES.iter().enumerate() {
+    // `EON_COMPAT_EXTRA="<url> <url>"` adds pages to the list (a test page, a reduced case).
+    let extra = std::env::var("EON_COMPAT_EXTRA").unwrap_or_default();
+    let sites: Vec<&str> = COMPAT_SITES
+        .iter()
+        .copied()
+        .chain(extra.split_whitespace())
+        .collect();
+    for (n, site) in sites.iter().enumerate() {
         if !site.contains(only.as_str()) {
             continue;
         }
@@ -990,7 +997,7 @@ pub fn compat(out: &Path) -> Result<(), String> {
                 white as f32 / total as f32
             });
         let facts = s(run.page_eval(
-            "(() => { const v = [...document.querySelectorAll('video')];              return JSON.stringify({ title: document.title.slice(0, 80),                text: (document.body ? document.body.innerText.length : 0),                videos: v.length,                playing: v.filter(x => !x.paused && x.readyState > 2).length,                videoSrc: v.slice(0, 2).map(x => (x.currentSrc || x.src || '').slice(0, 60)),                mse: typeof MediaSource,                canMp4: document.createElement('video').canPlayType('video/mp4; codecs=\"avc1.42E01E\"'),                canHls: document.createElement('video').canPlayType('application/vnd.apple.mpegurl') }); })()",
+            "(() => { const v = [...document.querySelectorAll('video')];              return JSON.stringify({ title: document.title.slice(0, 80),                text: (document.body ? document.body.innerText.length : 0),                videos: v.length,                playing: v.filter(x => !x.paused && x.readyState > 2).length,                videoSrc: v.slice(0, 2).map(x => (x.currentSrc || x.src || '').slice(0, 60)),                mse: typeof MediaSource,                canMp4: document.createElement('video').canPlayType('video/mp4; codecs=\"avc1.42E01E\"'),                canHls: document.createElement('video').canPlayType('application/vnd.apple.mpegurl'),                log: String(window.mseLog || '').slice(0, 600) }); })()",
         ));
         // Press play the way a person would (the player's own button), then ask each video
         // directly, and see whether time moves.

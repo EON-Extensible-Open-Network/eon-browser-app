@@ -93,3 +93,11 @@ needless_pass_by_value = "allow"
 # Remove when Servo ships the same change.
 [patch.crates-io]
 servo-net = { path = "patches/servo-net" }
+# Media Source Extensions (YouTube's video), patches/README.md: the pref, the WebIDL, the
+# DOM objects, and the media back end over GStreamer's GstMse.
+servo-config = { path = "patches/servo-config" }
+servo-script = { path = "patches/servo-script" }
+servo-script-bindings = { path = "patches/servo-script-bindings" }
+servo-media = { path = "patches/servo-media" }
+servo-media-player = { path = "patches/servo-media-player" }
+servo-media-gstreamer = { path = "patches/servo-media-gstreamer" }
