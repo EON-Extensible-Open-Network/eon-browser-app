@@ -941,6 +941,40 @@ impl GStreamerPlayer {
                                 // rebuild its outputs (YouTube: the audio decoder five
                                 // times) and playback never settles. Let a pad pass a
                                 // collection only when the set of streams changed.
+                                // Hold msesrc's output until every SourceBuffer has its track:
+                                // GstMse adds one pad per init segment, and when the first
+                                // track's data reaches decodebin3 before the second pad
+                                // exists, adding that pad waits on a lock the blocked first
+                                // stream holds, and parsing stops (the two-buffer hang).
+                                // Each new pad is blocked; at each `no-more-pads`, when there
+                                // are as many pads as source buffers, all are released.
+                                let gate: Arc<Mutex<(Vec<(gstreamer::Pad, gstreamer::PadProbeId)>, bool)>> =
+                                    Arc::new(Mutex::new((Vec::new(), false)));
+                                let gate_added = gate.clone();
+                                msesrc.connect_pad_added(move |_, pad| {
+                                    let mut g = gate_added.lock().unwrap();
+                                    if !g.1 {
+                                        if let Some(id) = pad.add_probe(
+                                            gstreamer::PadProbeType::BLOCK_DOWNSTREAM,
+                                            |_, _| gstreamer::PadProbeReturn::Ok,
+                                        ) {
+                                            g.0.push((pad.clone(), id));
+                                        }
+                                    }
+                                });
+                                let gate_done = gate.clone();
+                                let buffers = media_source.source_buffers();
+                                msesrc.connect_no_more_pads(move |element| {
+                                    let pads = element.src_pads().len() as u32;
+                                    let wanted = buffers.length();
+                                    let mut g = gate_done.lock().unwrap();
+                                    if !g.1 && wanted > 0 && pads >= wanted {
+                                        g.1 = true;
+                                        for (pad, id) in g.0.drain(..) {
+                                            pad.remove_probe(id);
+                                        }
+                                    }
+                                });
                                 msesrc.connect_pad_added(|_, pad| {
                                     let last: Mutex<Option<Vec<String>>> = Mutex::new(None);
                                     pad.add_probe(
