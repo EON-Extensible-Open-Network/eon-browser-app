@@ -848,6 +848,11 @@ impl GStreamerPlayer {
                 let source = args[1].get::<gstreamer::Element>().unwrap();
 
                 let mut inner = inner_clone.lock().unwrap();
+                // EON patch: attaching a media source happens after the player's lock is
+                // released (below): it announces streams synchronously, and playbin's
+                // handlers call back into the player from other threads.
+                let mut to_attach: Option<(gstreamer_mse::MseSrc, gstreamer_mse::MediaSource)> =
+                    None;
                 let source = match inner.stream_type {
                     StreamType::Seekable => {
                         let servosrc = source
@@ -930,7 +935,41 @@ impl GStreamerPlayer {
                             source.clone().dynamic_cast::<gstreamer_mse::MseSrc>(),
                             media_source.lock().unwrap().as_ref(),
                         ) {
-                            (Ok(msesrc), Some(media_source)) => media_source.attach(&msesrc),
+                            (Ok(msesrc), Some(media_source)) => {
+                                // GstMse sends its stream collection again at every init
+                                // segment and buffer change; each copy makes decodebin3
+                                // rebuild its outputs (YouTube: the audio decoder five
+                                // times) and playback never settles. Let a pad pass a
+                                // collection only when the set of streams changed.
+                                msesrc.connect_pad_added(|_, pad| {
+                                    let last: Mutex<Option<Vec<String>>> = Mutex::new(None);
+                                    pad.add_probe(
+                                        gstreamer::PadProbeType::EVENT_DOWNSTREAM,
+                                        move |_, info| {
+                                            let Some(event) = info.event() else {
+                                                return gstreamer::PadProbeReturn::Ok;
+                                            };
+                                            let gstreamer::EventView::StreamCollection(c) =
+                                                event.view()
+                                            else {
+                                                return gstreamer::PadProbeReturn::Ok;
+                                            };
+                                            let ids: Vec<String> = c
+                                                .stream_collection()
+                                                .iter()
+                                                .filter_map(|s| s.stream_id().map(|i| i.to_string()))
+                                                .collect();
+                                            let mut last = last.lock().unwrap();
+                                            if last.as_ref() == Some(&ids) {
+                                                return gstreamer::PadProbeReturn::Drop;
+                                            }
+                                            *last = Some(ids);
+                                            gstreamer::PadProbeReturn::Ok
+                                        },
+                                    );
+                                });
+                                to_attach = Some((msesrc, media_source.clone()));
+                            },
                             _ => {
                                 let _ = notify!(
                                     sender,
@@ -947,6 +986,10 @@ impl GStreamerPlayer {
                 };
 
                 inner.set_src(source);
+                drop(inner);
+                if let Some((msesrc, media_source)) = to_attach {
+                    media_source.attach(&msesrc);
+                }
 
                 None
             });
