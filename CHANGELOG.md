@@ -5,7 +5,7 @@ SPDX-FileCopyrightText: 2026 EON contributors
 
 # Changelog
 
-## v0.0.10 — unreleased
+## v0.0.10 — 30 November 2026
 
 **Downloads.** Servo 0.8 does not download: a file it cannot show became a page reading
 "Unknown content type". EON Browser now notices that page, puts the tab back where it
