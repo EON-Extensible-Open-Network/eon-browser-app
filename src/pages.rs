@@ -35,6 +35,9 @@ pub fn is_action(path: &str) -> bool {
             | "/unbookmark"
             | "/welcomed"
             | "/do-import"
+            | "/download-open"
+            | "/download-folder"
+            | "/download-cancel"
     )
 }
 
@@ -393,6 +396,75 @@ pub fn history_search(q: &str, found: &[eon_browser_core::profile::Suggestion]) 
                 format!("{} pages", found.len())
             },
             escape(q)
+        ),
+    )
+}
+
+/// The Downloads page: what was fetched, where it went, and what is still coming. It
+/// reloads itself each second while something is running.
+pub fn downloads(list: &[crate::download::Item], folder: &str) -> String {
+    use crate::download::State;
+    let running = list.iter().any(|i| i.state == State::Running);
+    let rows = list.iter().fold(String::new(), |mut out, i| {
+        let size = |n: u64| {
+            if n >= 1 << 30 {
+                format!("{:.1} GB", n as f64 / f64::from(1u32 << 30))
+            } else if n >= 1 << 20 {
+                format!("{:.1} MB", n as f64 / f64::from(1u32 << 20))
+            } else {
+                format!("{} KB", n.div_ceil(1024))
+            }
+        };
+        let status = match &i.state {
+            State::Running => {
+                let secs = i.started.elapsed().as_secs_f64().max(0.5);
+                let speed = size((i.received as f64 / secs) as u64);
+                match i.total {
+                    Some(t) if t > 0 => format!(
+                        "{} of {} ({}%) · {speed}/s · <a href=\"/download-cancel?id={}\">Cancel</a>",
+                        size(i.received),
+                        size(t),
+                        i.received * 100 / t,
+                        i.id
+                    ),
+                    _ => format!(
+                        "{} · {speed}/s · <a href=\"/download-cancel?id={}\">Cancel</a>",
+                        size(i.received),
+                        i.id
+                    ),
+                }
+            }
+            State::Done => format!(
+                "{} · <a href=\"/download-open?id={id}\">Open</a> · <a href=\"/download-folder?id={id}\">Show in folder</a>",
+                size(i.received),
+                id = i.id
+            ),
+            State::Failed(e) => format!("Failed: {}", escape(e)),
+            State::Cancelled => "Cancelled".to_string(),
+        };
+        let _ = write!(
+            out,
+            "<li><b>{}</b><br><span style=\"color:var(--dim);font-size:13px\">{}</span><br><span style=\"font-size:13px\">{status}</span></li>",
+            escape(&i.name),
+            escape(&i.url)
+        );
+        out
+    });
+    let body = if rows.is_empty() {
+        "<p>Nothing downloaded yet in this session.</p>".to_string()
+    } else {
+        format!("<ul class=\"facts\">{rows}</ul>")
+    };
+    let refresh = if running {
+        "<meta http-equiv=\"refresh\" content=\"1\">"
+    } else {
+        ""
+    };
+    page(
+        "Downloads",
+        &format!(
+            "{refresh}{MARK}<h1>Downloads</h1><p style=\"color:var(--dim)\">Saved to {}. Downloads go the same way as pages — directly, over Tor or through your proxy — with the speed limits you set.</p>{body}",
+            escape(folder)
         ),
     )
 }

@@ -59,7 +59,7 @@ until you open a page. Windows, Linux and macOS. **Early alpha.**
 **Not sandboxed on Windows** (Servo does not yet isolate pages the way Chrome and Firefox
 do) — not for banking yet. Video and sound work on Windows (GStreamer, since v0.0.8), not
 yet on Linux and macOS; YouTube's videos and live streams (HLS) do not play yet; no WebGL;
-**no DRM** ever. Some sites break. No bookmarks bar, downloads, permission prompts or sync yet; extensions are at their first stage. The roadmap
+**no DRM** ever. Some sites break. No bookmarks bar, permission prompts or sync yet; extensions are at their first stage. The roadmap
 is [`eon-docs/browser/plan.md`](https://github.com/EON-Extensible-Open-Network/eon-docs/blob/main/browser/plan.md).
 
 ## How it is built

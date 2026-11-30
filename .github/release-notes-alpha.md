@@ -42,7 +42,8 @@ not a system webview. This is an **early alpha** (plan madde 50).
 - **No video or audio on Linux and macOS** yet; on Windows, no YouTube videos and no live
   streams (HLS) yet. No WebGL yet. **No DRM**, ever: Netflix and similar will not play.
 - Some sites render wrongly or not at all; Servo is younger than the big engines.
-- No bookmarks bar, downloads, permission prompts or sync yet.
+- No bookmarks bar, permission prompts or sync yet. Downloads (from v0.0.10) are
+  files Servo cannot show; a link the page marks `download` still opens as a page.
 
 **Run it:** download the archive for your system, check it against `SHA256SUMS.txt`, and
 keep every file of the archive in the same folder (on Windows the GStreamer libraries

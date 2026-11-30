@@ -705,6 +705,7 @@ pub fn run(report_path: &Path) -> Result<u32, String> {
     );
 
     import_checks(&run, &import_root, &mut r);
+    download_checks(&run, &data, &mut r);
     window_checks(
         &run,
         &data,
@@ -952,7 +953,14 @@ pub fn compat(out: &Path) -> Result<(), String> {
     let mut report = String::new();
     // `EON_COMPAT_ONLY=youtube` reruns the sites whose address contains that text.
     let only = std::env::var("EON_COMPAT_ONLY").unwrap_or_default();
-    for (n, site) in COMPAT_SITES.iter().enumerate() {
+    // `EON_COMPAT_EXTRA="<url> <url>"` adds pages to the list (a test page, a reduced case).
+    let extra = std::env::var("EON_COMPAT_EXTRA").unwrap_or_default();
+    let sites: Vec<&str> = COMPAT_SITES
+        .iter()
+        .copied()
+        .chain(extra.split_whitespace())
+        .collect();
+    for (n, site) in sites.iter().enumerate() {
         if !site.contains(only.as_str()) {
             continue;
         }
@@ -1060,6 +1068,49 @@ console ({}):",
     let _ = std::fs::remove_dir_all(&data);
     crate::engine::remove_private_storage();
     Ok(())
+}
+
+/// Downloads: Servo shows what it cannot render as "Unknown content type"; the browser
+/// fetches it itself, through its proxy, under the name the server gives.
+fn download_checks(run: &Run, data: &Path, r: &mut Report) {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+
+    let folder = data.join("downloads");
+    std::env::set_var("EON_BROWSER_DOWNLOADS", &folder);
+    let Ok(server) = TcpListener::bind("127.0.0.1:0") else {
+        return;
+    };
+    let Ok(addr) = server.local_addr() else {
+        return;
+    };
+    let body: Vec<u8> = (0..200_000u32).map(|i| (i % 251) as u8).collect();
+    let payload = body.clone();
+    std::thread::spawn(move || {
+        // The page's request, then the download's (and a favicon, perhaps).
+        for c in server.incoming().take(4) {
+            let Ok(mut c) = c else { continue };
+            let mut head = [0u8; 4096];
+            let _ = c.read(&mut head);
+            let _ = write!(
+                c,
+                "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Disposition: attachment; filename=\"eon-selftest.bin\"\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                payload.len()
+            );
+            let _ = c.write_all(&payload);
+        }
+    });
+    run.browser.go(&format!("http://{addr}/file"));
+    let target = folder.join("eon-selftest.bin");
+    let complete = run.pump_until(
+        || std::fs::read(&target).is_ok_and(|b| b == body),
+        Duration::from_secs(30),
+    );
+    r.check(
+        "a file the page cannot show is downloaded whole, under the name the server gives",
+        complete,
+        &target.display().to_string(),
+    );
 }
 
 /// The route process: present, quiet until asked, closed to other programs, and a working

@@ -39,10 +39,7 @@ pub fn builder(
     }
     let mut prefs = Preferences {
         // `EON_BROWSER_UA` replaces it for diagnosis only (`--probe-signin`).
-        user_agent: std::env::var("EON_BROWSER_UA")
-            .ok()
-            .filter(|u| !u.is_empty())
-            .unwrap_or_else(|| fingerprint::user_agent(Platform::current(), ENGINE_TOKEN)),
+        user_agent: user_agent(),
         // WebGPU stays off: attack surface and an unstudied fingerprinting surface.
         dom_webgpu_enabled: false,
         // Without WebGL a page gets `null` from `getContext("webgl")`, as on a computer
@@ -81,6 +78,15 @@ pub fn builder(
         .opts(opts)
         .preferences(prefs)
         .event_loop_waker(waker)
+}
+
+/// The user agent every request sends, pages and downloads alike. `EON_BROWSER_UA`
+/// replaces it for diagnosis only (`--probe-signin`).
+pub fn user_agent() -> String {
+    std::env::var("EON_BROWSER_UA")
+        .ok()
+        .filter(|u| !u.is_empty())
+        .unwrap_or_else(|| fingerprint::user_agent(Platform::current(), ENGINE_TOKEN))
 }
 
 /// This process's folder for a private session's site storage, in the system's temporary

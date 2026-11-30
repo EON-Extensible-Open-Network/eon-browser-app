@@ -176,6 +176,8 @@ pub struct Browser {
     /// Scripts to run in a page on the next turn: Servo cannot start an evaluation from
     /// inside another one's callback.
     deferred: RefCell<Vec<(WebView, String)>>,
+    /// What was downloaded, and what is coming (`download.rs`).
+    downloads: crate::download::Downloads,
     /// Every address a page asked the network for (the self-test reads it).
     pub requests: RefCell<Vec<String>>,
 }
@@ -310,6 +312,7 @@ impl Browser {
             ui_dirty: Cell::new(false),
             route: options.route,
             deferred: RefCell::new(Vec::new()),
+            downloads: crate::download::Downloads::default(),
             requests: RefCell::new(Vec::new()),
         });
         *browser.me.borrow_mut() = Rc::downgrade(&browser);
@@ -803,6 +806,7 @@ impl Browser {
             Shortcut::Palette => self.open_palette(),
             Shortcut::Menu => self.open_menu(),
             Shortcut::History => self.new_tab(pages::url("/history"), true),
+            Shortcut::Downloads => self.new_tab(pages::url("/downloads"), true),
         }
     }
 
@@ -1064,6 +1068,48 @@ impl Browser {
 
     /// Act on an own page's link (`/choose`, `/proceed`, `/allow-http`).
     #[allow(clippy::too_many_lines)] // one match over the own pages' actions, each short
+    /// Fetch `url` (what a tab just failed to show) into the Downloads folder, and put
+    /// the tab back where it was.
+    fn begin_download(&self, view: &WebView, url: Url) {
+        let cookie = self
+            .servo
+            .site_data_manager()
+            .cookies_for_url(url.clone(), servo::CookieSource::HTTP)
+            .iter()
+            .map(|c| format!("{}={}", c.name(), c.value()))
+            .collect::<Vec<_>>()
+            .join("; ");
+        let proxy = self.route.as_ref().and_then(|r| {
+            let u = Url::parse(r.proxy_uri()).ok()?;
+            Some((
+                format!("{}:{}", u.host_str()?, u.port_or_known_default()?),
+                r.proxy_authorization(),
+            ))
+        });
+        let way = crate::download::Way {
+            proxy,
+            user_agent: crate::engine::user_agent(),
+        };
+        let name = crate::download::name_from_url(&url);
+        self.downloads.start(
+            url,
+            cookie,
+            way,
+            crate::download::folder(),
+            std::sync::Arc::new(|| {}),
+        );
+        self.with_tab(view, |t| {
+            *t.note.borrow_mut() = Some(format!("Downloading {name} — Ctrl+J shows it"));
+        });
+        if view.can_go_back() {
+            view.go_back(1);
+        } else {
+            view.load(pages::url("/downloads"));
+        }
+        self.mark_ui();
+    }
+
+    #[allow(clippy::too_many_lines)] // one match over the own pages' actions
     fn act(&self, view: &WebView, url: &Url) {
         let q = |name: &str| {
             url.query_pairs()
@@ -1149,6 +1195,23 @@ impl Browser {
                 }
                 view.load(pages::url("/newtab"));
             }
+            "/download-cancel" => {
+                if let Ok(id) = q("id").parse::<u64>() {
+                    self.downloads.cancel(id);
+                }
+                view.load(pages::url("/downloads"));
+            }
+            "/download-open" | "/download-folder" => {
+                let path = q("id")
+                    .parse::<u64>()
+                    .ok()
+                    .and_then(|id| self.downloads.get(id))
+                    .and_then(|i| i.path);
+                if let Some(path) = path {
+                    reveal(&path, url.path() == "/download-folder");
+                }
+                view.load(pages::url("/downloads"));
+            }
             "/unbookmark" => {
                 if let Ok(id) = q("id").parse::<i64>() {
                     let _ = self.profile.remove_bookmark(id);
@@ -1217,6 +1280,25 @@ impl Browser {
         if !matches!(url.scheme(), "http" | "https") || url.host_str() == Some(pages::HOST) {
             return;
         }
+        // A response Servo cannot show becomes its own untitled "Unknown content type"
+        // page: that is a download. Servo 0.8 does not download; the browser does.
+        if view.page_title().is_none() {
+            let weak = self.me.borrow().clone();
+            let v = view.clone();
+            let target = url.clone();
+            view.evaluate_javascript(
+                "document.body ? document.body.innerText.slice(0, 40) : ''",
+                move |r| {
+                    let Some(b) = weak.upgrade() else { return };
+                    if let Ok(JSValue::String(text)) = r {
+                        if text.starts_with("Unknown content type") {
+                            b.begin_download(&v, target);
+                        }
+                    }
+                },
+            );
+            return;
+        }
         if !self.private {
             let _ = self
                 .profile
@@ -1243,6 +1325,7 @@ impl Browser {
     }
 
     /// Answer an own page.
+    #[allow(clippy::too_many_lines)] // one branch per own page
     fn serve_page(&self, load: WebResourceLoad, url: &Url) {
         if url.path() == "/fonts/Geist-Variable.woff2" {
             respond(load, StatusCode::OK, "font/woff2", crate::ui::FONT.to_vec());
@@ -1288,6 +1371,19 @@ impl Browser {
                 .find(|(k, _)| k == "done")
                 .map(|(_, v)| v.into_owned());
             let html = pages::import(&list, done.as_deref());
+            respond(
+                load,
+                StatusCode::OK,
+                "text/html; charset=utf-8",
+                html.into_bytes(),
+            );
+            return;
+        }
+        if url.path() == "/downloads" {
+            let html = pages::downloads(
+                &self.downloads.list(),
+                &crate::download::folder().display().to_string(),
+            );
             respond(
                 load,
                 StatusCode::OK,
@@ -1850,7 +1946,9 @@ impl WebViewDelegate for Browser {
         if matches!(url.scheme(), "http" | "https") {
             self.requests.borrow_mut().push(url.to_string());
         }
-        if let Some(fixtures) = &self.fixtures {
+        // The self-test's own servers on 127.0.0.1 are reached; nothing else is (offline).
+        let loopback = url.host_str() == Some("127.0.0.1");
+        if let (Some(fixtures), false) = (&self.fixtures, loopback) {
             match fixtures.get(&url) {
                 Some((mime, body)) => respond(load, StatusCode::OK, mime, body.clone()),
                 None => respond(
@@ -1947,4 +2045,34 @@ pub fn exit_if_teardown_hangs() {
             crate::engine::remove_private_storage();
             std::process::exit(0);
         });
+}
+
+/// Open a downloaded file with the program the system chooses, or show it in its folder.
+/// Only for a path the browser itself wrote (the Downloads list), never one a page names.
+fn reveal(path: &std::path::Path, folder: bool) {
+    let mut c = if cfg!(windows) {
+        let mut c = std::process::Command::new("explorer.exe");
+        if folder {
+            c.arg(format!("/select,{}", path.display()));
+        } else {
+            c.arg(path);
+        }
+        c
+    } else if cfg!(target_os = "macos") {
+        let mut c = std::process::Command::new("open");
+        if folder {
+            c.arg("-R");
+        }
+        c.arg(path);
+        c
+    } else {
+        let mut c = std::process::Command::new("xdg-open");
+        c.arg(if folder {
+            path.parent().unwrap_or(path)
+        } else {
+            path
+        });
+        c
+    };
+    let _ = c.spawn();
 }

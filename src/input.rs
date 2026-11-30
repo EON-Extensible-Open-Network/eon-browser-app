@@ -99,6 +99,7 @@ pub enum Shortcut {
     /// Add the page to bookmarks, or remove it.
     Bookmark,
     History,
+    Downloads,
     /// The command bar (`Ctrl+K`).
     Palette,
     /// The main menu (`Alt+F`, `Alt+E`, as in Chrome and Edge).
@@ -141,6 +142,7 @@ pub fn shortcut(event: &KeyEvent, mods: ModifiersState) -> Option<Shortcut> {
             "d" if !shift => Some(Shortcut::Bookmark),
             "k" if !shift => Some(Shortcut::Palette),
             "h" if !shift => Some(Shortcut::History),
+            "j" if !shift => Some(Shortcut::Downloads),
             "=" | "+" => Some(Shortcut::ZoomIn),
             "-" => Some(Shortcut::ZoomOut),
             "0" => Some(Shortcut::ZoomReset),

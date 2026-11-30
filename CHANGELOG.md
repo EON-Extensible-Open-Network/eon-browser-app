@@ -5,6 +5,22 @@ SPDX-FileCopyrightText: 2026 EON contributors
 
 # Changelog
 
+## v0.0.10 — unreleased
+
+**Downloads.** Servo 0.8 does not download: a file it cannot show became a page reading
+"Unknown content type". EON Browser now notices that page, puts the tab back where it
+was, and fetches the file itself — the same way as pages (directly, over Tor or through
+your proxy) and under the speed limits you set, with the site's cookies so signed-in
+downloads work — into your Downloads folder, under the name the server gives (cleaned:
+no folders, no characters Windows refuses), never replacing a file that is there. The
+Downloads page (`Ctrl+J`, or the menu) shows progress and speed, and opens a file or its
+folder. Measured: GitHub's ZIP of a repository arrives byte for byte as a direct download.
+A self-test check serves a 200 KB file as an attachment on 127.0.0.1 and wants exactly
+that file, under that name (60 checks).
+
+Not yet: a link the page marks `download`, or a file sent as an attachment that Servo
+*can* show (an image, a text file), opens as a page; that needs a change inside Servo.
+
 ## v0.0.9 — 30 November 2026
 
 **WhatsApp Web opens.** Its server sent "WhatsApp works with Mozilla Firefox 115 and
