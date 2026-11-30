@@ -2509,7 +2509,7 @@ dependencies = [
 
 [[package]]
 name = "eon-browser"
-version = "0.0.9-alpha"
+version = "0.0.10-alpha"
 dependencies = [
  "dpi",
  "eon-browser-core 0.0.0-alpha (git+https://github.com/EON-Extensible-Open-Network/eon-browser-core?rev=99a1fce3a85cb98db80f4e2f6194dc65a54bae4b)",
@@ -2557,7 +2557,7 @@ dependencies = [
 
 [[package]]
 name = "eon-browser-route"
-version = "0.0.9-alpha"
+version = "0.0.10-alpha"
 dependencies = [
  "arti-client",
  "eon-browser-core 0.0.0-alpha (git+https://github.com/EON-Extensible-Open-Network/eon-browser-core?rev=3303fcd6ba6b41d27274b856da4e8a1b728c8a65)",
