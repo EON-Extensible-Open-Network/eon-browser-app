@@ -181,6 +181,9 @@ pub struct Browser {
     /// A drop-down, context menu or dialog a page asked for, waiting for the person (one
     /// at a time: a new one answers the old one with its default).
     pending: RefCell<Option<(servo::EmbedderControlId, Pending)>>,
+    /// A page's file chooser while the system's file dialog is open, and where its answer
+    /// arrives (`None`: cancelled).
+    file_pick: RefCell<Option<FilePick>>,
     /// Every address a page asked the network for (the self-test reads it).
     pub requests: RefCell<Vec<String>>,
 }
@@ -317,6 +320,7 @@ impl Browser {
             deferred: RefCell::new(Vec::new()),
             downloads: crate::download::Downloads::default(),
             pending: RefCell::new(None),
+            file_pick: RefCell::new(None),
             requests: RefCell::new(Vec::new()),
         });
         *browser.me.borrow_mut() = Rc::downgrade(&browser);
@@ -921,6 +925,7 @@ impl Browser {
     /// event loop, so a page blocking two hundred requests updates the bar once.
     pub fn flush_ui(&self) {
         self.housekeeping();
+        self.poll_file_pick();
         if self.route.as_ref().is_some_and(|r| r.take_changed()) {
             self.ui_dirty.set(true);
         }
@@ -1759,6 +1764,14 @@ impl WebViewDelegate for Browser {
     }
 
     fn hide_embedder_control(&self, _view: WebView, id: servo::EmbedderControlId) {
+        let picking = self
+            .file_pick
+            .borrow()
+            .as_ref()
+            .is_some_and(|(pending, _, _)| *pending == id);
+        if picking {
+            self.file_pick.borrow_mut().take();
+        }
         let ours = self
             .pending
             .borrow()
@@ -2143,6 +2156,13 @@ fn reveal(path: &std::path::Path, folder: bool) {
     let _ = c.spawn();
 }
 
+/// A page's file chooser, and where the system dialog's answer arrives (`None`: cancelled).
+type FilePick = (
+    servo::EmbedderControlId,
+    servo::FilePicker,
+    std::sync::mpsc::Receiver<Option<Vec<std::path::PathBuf>>>,
+);
+
 /// A page's control waiting for the person (see `Browser::show_control`).
 enum Pending {
     Select(servo::SelectElement),
@@ -2262,12 +2282,7 @@ impl Browser {
                 return;
             }
             servo::EmbedderControl::FilePicker(picker) => {
-                // Not drawn yet: choosing files comes with the system's file dialog.
-                picker.dismiss();
-                self.with_tab(view, |t| {
-                    *t.note.borrow_mut() = Some("Choosing files is not possible yet".into());
-                });
-                self.mark_ui();
+                self.choose_files(id, picker);
                 return;
             }
             servo::EmbedderControl::InputMethod(_) => return,
@@ -2345,4 +2360,73 @@ fn fit(mut a: Area, page: Area) -> Area {
     }
     a.y = a.y.max(page.y);
     a
+}
+
+impl Browser {
+    /// `<input type=file>`: the system's file dialog, on a thread of its own so the browser
+    /// keeps drawing (on macOS the dialog must run on the main thread, so there it blocks).
+    /// `EON_BROWSER_PICK_FILES` (paths separated by `;`) answers instead, for the self-test.
+    fn choose_files(&self, id: servo::EmbedderControlId, picker: servo::FilePicker) {
+        let multiple = picker.allow_select_multiple();
+        let extensions: Vec<String> = picker
+            .filter_patterns()
+            .iter()
+            .map(|p| p.0.trim_start_matches('.').to_string())
+            .filter(|e| !e.is_empty() && !e.contains('/') && !e.contains('*'))
+            .collect();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let ask = move || {
+            if let Some(list) = std::env::var_os("EON_BROWSER_PICK_FILES") {
+                let paths: Vec<std::path::PathBuf> = list
+                    .to_string_lossy()
+                    .split(';')
+                    .filter(|p| !p.is_empty())
+                    .map(std::path::PathBuf::from)
+                    .collect();
+                let _ = tx.send(Some(paths));
+                return;
+            }
+            let mut dialog = rfd::FileDialog::new().set_title("Choose a file to upload");
+            if !extensions.is_empty() {
+                dialog = dialog.add_filter("Files the page accepts", &extensions);
+            }
+            let chosen = if multiple {
+                dialog.pick_files()
+            } else {
+                dialog.pick_file().map(|p| vec![p])
+            };
+            let _ = tx.send(chosen);
+        };
+        *self.file_pick.borrow_mut() = Some((id, picker, rx));
+        if cfg!(target_os = "macos") {
+            ask();
+        } else {
+            let _ = std::thread::Builder::new()
+                .name("file dialog".into())
+                .spawn(ask);
+        }
+        self.poll_file_pick();
+    }
+
+    /// Hand the page what was chosen once the dialog has closed.
+    fn poll_file_pick(&self) {
+        let answer = match self.file_pick.borrow().as_ref() {
+            Some((_, _, rx)) => match rx.try_recv() {
+                Ok(answer) => answer,
+                Err(std::sync::mpsc::TryRecvError::Empty) => return,
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => None,
+            },
+            None => return,
+        };
+        let Some((_, mut picker, _)) = self.file_pick.borrow_mut().take() else {
+            return;
+        };
+        match answer {
+            Some(paths) if !paths.is_empty() => {
+                picker.select(&paths);
+                picker.submit();
+            }
+            _ => picker.dismiss(),
+        }
+    }
 }

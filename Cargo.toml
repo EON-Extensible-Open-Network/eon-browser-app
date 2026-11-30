@@ -38,6 +38,10 @@ rustls = { version = "0.23.46", default-features = false, features = ["aws_lc_rs
 # stream. Both already in the tree through Servo at these versions; named here to use them.
 webpki-roots = "1.0.12"
 httparse = "1.10.1"
+# Choosing files to upload (`<input type=file>`): the system's own file dialog, the one
+# people know — Windows' common dialog, macOS's panel, the desktop portal on Linux (no GTK).
+# MIT; one crate, its platform bindings already in the tree through winit and Servo.
+rfd = "0.18.0"
 # Response headers for what the browser answers itself (its bar, its own pages).
 http = "1.4"
 # The monitor (madde 50l): memory and processor of the browser and its route process,

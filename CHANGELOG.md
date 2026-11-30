@@ -17,8 +17,13 @@ always say which site is asking ("site.example says"), so a page cannot pass its
 off as the browser's. Two self-test checks click a real drop-down and answer a real
 `confirm()` (63 checks).
 
-**Not yet:** choosing files to upload (it needs the system's file dialog) and the colour
-picker; a page that asks gets "not possible yet" in the bar instead of nothing.
+**Uploading files works.** A page's "Choose file" opens the system's own file dialog
+(Windows' common dialog, macOS's panel, the desktop portal on Linux), filtered to what the
+page accepts, one file or several; the browser keeps drawing while it is open. A self-test
+check clicks a file input and wants the chosen file in the page (64 checks). One new
+dependency, `rfd` (MIT), justified in `Cargo.toml`.
+
+**Not yet:** the colour picker (a page keeps its current colour).
 
 **A bookmarks bar** under the address bar, as in Chrome, Edge and Firefox: the bookmarks
 and folders at the top level, in order; a bookmark opens in the tab, a folder opens the

@@ -1599,7 +1599,8 @@ fn extension_checks(run: &Run, install_error: Option<&str>, r: &mut Report) {
 /// A page with a drop-down, for the page-control checks.
 const CONTROLS: &str = "<!doctype html><meta charset=utf-8><title>Controls</title>\
 <select id=s style='position:absolute;left:20px;top:20px;width:200px;height:30px'>\
-<option>Bir</option><option>Iki</option><option>Uc</option></select>";
+<option>Bir</option><option>Iki</option><option>Uc</option></select>\
+<input id=f type=file style='position:absolute;left:20px;top:80px;width:200px;height:30px'>";
 
 /// What a page asks the browser to draw: a `<select>`'s options, opened by a click and
 /// chosen in the overlay; and `confirm()`, answered in the overlay, named as the site's.
@@ -1663,5 +1664,36 @@ fn page_control_checks(run: &Run, r: &mut Report) {
         "confirm() is drawn in the overlay as the site's question, and its OK reaches the page",
         asked && answered && said.starts_with("site.example says"),
         &said,
+    );
+
+    // A file to upload: the system's dialog is answered by EON_BROWSER_PICK_FILES here.
+    let file = std::env::temp_dir().join(format!("eon-upload-{}.txt", std::process::id()));
+    let _ = std::fs::write(&file, b"EON");
+    std::env::set_var("EON_BROWSER_PICK_FILES", &file);
+    if let Some(v) = run.page() {
+        for action in [MouseButtonAction::Down, MouseButtonAction::Up] {
+            v.notify_input_event(InputEvent::MouseButton(MouseButtonEvent::new(
+                action,
+                MouseButton::Primary,
+                WebViewPoint::Device(DevicePoint::new(60.0, 95.0)),
+            )));
+        }
+    }
+    let mut picked = String::new();
+    let uploaded = run.pump_until(
+        || {
+            picked = s(run.page_eval(
+                "(() => { const f = document.getElementById('f').files; return f.length ? f[0].name + ' ' + f[0].size : ''; })()",
+            ));
+            picked.starts_with("eon-upload-")
+        },
+        Duration::from_secs(10),
+    );
+    std::env::remove_var("EON_BROWSER_PICK_FILES");
+    let _ = std::fs::remove_file(&file);
+    r.check(
+        "a file input opens the file dialog, and the file chosen there is the page's to upload",
+        uploaded && picked.ends_with(" 3"),
+        &picked,
     );
 }
