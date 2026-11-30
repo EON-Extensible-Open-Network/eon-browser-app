@@ -61,6 +61,12 @@ serde_json = "1"
 [target.'cfg(windows)'.dependencies]
 servo = { version = "=0.8.0", default-features = false, features = ["media-gstreamer"] }
 
+# Version information and a manifest in the Windows executable (build.rs): an unsigned
+# program without them is flagged by SmartScreen and Defender's machine learning far more
+# often. MIT/Apache-2.0; already in EON Stream's tree through Tauri.
+[build-dependencies]
+embed-resource = "3.0.12"
+
 # Two programs, built in two cargo invocations (`-p eon-browser`, `-p eon-browser-route`):
 # see route/Cargo.toml for why they must not share one feature-unified build.
 [workspace]

@@ -7,6 +7,13 @@ SPDX-FileCopyrightText: 2026 EON contributors
 
 ## v0.0.11 — unreleased
 
+**Windows: version information and a manifest** in `eon-browser.exe` and
+`eon-browser-route.exe` (product, publisher, description, version; `asInvoker`, Windows
+10/11, DPI awareness, long paths). Without them an unsigned program is judged far more
+harshly by SmartScreen and Defender's machine learning. Defender's own scan of v0.0.10
+finds nothing; what remains needs a code-signing certificate
+(`eon-docs/docs/windows-warnings.md`).
+
 **Drop-downs, right-click menus and page dialogs work.** Servo asks the browser to draw
 these; EON Browser did not, so a `<select>` never opened (forms on e-Devlet, Sahibinden,
 any sign-up page), right-click did nothing, and `alert`/`confirm`/`prompt` went

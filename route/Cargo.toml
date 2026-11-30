@@ -16,6 +16,12 @@ publish = false
 # (`#[macro_use] extern crate derive_more`), so the two cannot share one feature-unified
 # build. Isolation is also the better shape: the network-facing Tor code is apart from
 # the browser, and a Tor failure cannot take the window down.
+# Version information and a manifest in the Windows executable (build.rs): an unsigned
+# program without them is flagged by SmartScreen and Defender's machine learning far more
+# often. MIT/Apache-2.0; already in EON Stream's tree through Tauri.
+[build-dependencies]
+embed-resource = "3.0.12"
+
 [dependencies]
 # Tor (madde 50k): Arti, the Tor Project's Rust implementation; rustls, not native-tls.
 arti-client = { version = "0.48.0", default-features = false, features = ["tokio", "rustls", "compression", "onion-service-client"] }
