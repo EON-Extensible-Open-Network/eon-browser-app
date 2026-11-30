@@ -15,6 +15,14 @@ WhatsApp shows its sign-in page; Google's sign-in still accepts it (4 of 4 tries
 made-up address). Found by reading WhatsApp's own code after the probe showed every
 web feature it tests was there (madde 50f amended).
 
+**Sites may keep their data from eviction** (`navigator.storage.persist()`): granted, the
+only permission granted without a prompt. It tells the site nothing and Chrome grants it
+the same way; WhatsApp Web logged itself out when it was refused. Everything else —
+camera, microphone, location, notifications — is still refused until the prompt exists.
+
+**Not yet:** WhatsApp Web's QR code. It shows its sign-in page but never opens its
+WebSocket; its first error points at an API Servo does not have yet (`caches`).
+
 Diagnosis: `--compat` takes `EON_COMPAT_EVAL` / `EON_COMPAT_AFTER` (a question of one's
 own for each page, and its answer three seconds later), and `EON_BROWSER_PREFS` tries a
 Servo preference on real sites without a rebuild.

@@ -1785,9 +1785,20 @@ impl WebViewDelegate for Browser {
     }
 
     fn request_permission(&self, _view: WebView, request: PermissionRequest) {
-        // v0.0.0 asks nothing and grants nothing: camera, microphone, location and
-        // notifications are refused until the permission prompt exists (plan v0.0.2).
-        request.deny();
+        // Camera, microphone, location, notifications and the rest are refused until the
+        // permission prompt exists (plan v0.0.2). Persistent storage is granted: it only
+        // keeps a site's own data from being evicted when the disk is low, tells the site
+        // nothing, and Chrome grants it without asking. WhatsApp Web logged itself out
+        // when it was refused (30 Nov 2026). A private session's storage is removed when
+        // it closes either way.
+        if matches!(
+            request.feature(),
+            servo::PermissionFeature::PersistentStorage
+        ) {
+            request.allow();
+        } else {
+            request.deny();
+        }
     }
 
     fn load_web_resource(&self, view: WebView, load: WebResourceLoad) {
