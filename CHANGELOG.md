@@ -5,7 +5,7 @@ SPDX-FileCopyrightText: 2026 EON contributors
 
 # Changelog
 
-## v0.0.9 — unreleased
+## v0.0.9 — 30 November 2026
 
 **WhatsApp Web opens.** Its server sent "WhatsApp works with Mozilla Firefox 115 and
 newer — update Firefox" to EON Browser's user agent: it wants Firefox's frozen
