@@ -1007,7 +1007,25 @@ pub fn compat(out: &Path) -> Result<(), String> {
              paused: v.paused, err: v.error ? v.error.code + ' ' + (v.error.message || '') : null, \
              src: (v.currentSrc || '').slice(0, 40), w: v.videoWidth })))",
         ));
+        // `EON_COMPAT_EVAL="<expression>"`: a question of one's own for each page.
+        let asked = std::env::var("EON_COMPAT_EVAL")
+            .ok()
+            .map(|e| s(run.page_eval(&format!("(() => {{ try {{ return String({e}); }} catch (x) {{ return 'threw ' + x; }} }})()"))))
+            .unwrap_or_default();
+        // `EON_COMPAT_AFTER="<expression>"`: read three seconds later (a promise's result).
+        let after = std::env::var("EON_COMPAT_AFTER")
+            .ok()
+            .map(|e| {
+                run.settle(3000);
+                s(run.page_eval(&format!("String({e})")))
+            })
+            .unwrap_or_default();
         let console = run.browser.console.borrow_mut().take().unwrap_or_default();
+        let _ = writeln!(
+            report,
+            "asked: {asked}
+after: {after}"
+        );
         let _ = writeln!(
             report,
             "## {site}

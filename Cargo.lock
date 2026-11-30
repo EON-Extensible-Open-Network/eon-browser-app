@@ -2512,7 +2512,7 @@ name = "eon-browser"
 version = "0.0.9-alpha"
 dependencies = [
  "dpi",
- "eon-browser-core 0.0.0-alpha (git+https://github.com/EON-Extensible-Open-Network/eon-browser-core?rev=c65c58bc411f2b2ba53e0d47c04f23001415462b)",
+ "eon-browser-core 0.0.0-alpha (git+https://github.com/EON-Extensible-Open-Network/eon-browser-core?rev=99a1fce3a85cb98db80f4e2f6194dc65a54bae4b)",
  "euclid",
  "http",
  "image",
@@ -2543,7 +2543,7 @@ dependencies = [
 [[package]]
 name = "eon-browser-core"
 version = "0.0.0-alpha"
-source = "git+https://github.com/EON-Extensible-Open-Network/eon-browser-core?rev=c65c58bc411f2b2ba53e0d47c04f23001415462b#c65c58bc411f2b2ba53e0d47c04f23001415462b"
+source = "git+https://github.com/EON-Extensible-Open-Network/eon-browser-core?rev=99a1fce3a85cb98db80f4e2f6194dc65a54bae4b#99a1fce3a85cb98db80f4e2f6194dc65a54bae4b"
 dependencies = [
  "adblock",
  "psl",

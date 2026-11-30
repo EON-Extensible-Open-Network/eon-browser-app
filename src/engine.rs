@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use eon_browser_core::fingerprint::{self, Platform};
-use servo::{EventLoopWaker, Opts, Preferences, ServoBuilder};
+use servo::{EventLoopWaker, Opts, PrefValue, Preferences, ServoBuilder};
 
 /// The engine's own token in the user agent (madde 50f: honest about the engine).
 pub const ENGINE_TOKEN: &str = "Servo/0.8.0";
@@ -37,7 +37,7 @@ pub fn builder(
     } else {
         opts.config_dir = Some(data.join("engine"));
     }
-    let prefs = Preferences {
+    let mut prefs = Preferences {
         // `EON_BROWSER_UA` replaces it for diagnosis only (`--probe-signin`).
         user_agent: std::env::var("EON_BROWSER_UA")
             .ok()
@@ -68,6 +68,15 @@ pub fn builder(
         network_http_no_proxy: String::new(),
         ..Preferences::default()
     };
+    // Diagnosis only: `EON_BROWSER_PREFS="dom_serviceworker_enabled=true,…"` tries a
+    // Servo preference on real sites without a rebuild (`--compat`). Booleans only.
+    if let Ok(list) = std::env::var("EON_BROWSER_PREFS") {
+        for item in list.split(',').filter(|i| !i.is_empty()) {
+            if let Some((name, value)) = item.split_once('=') {
+                prefs.set_value(name.trim(), PrefValue::Bool(value.trim() == "true"));
+            }
+        }
+    }
     ServoBuilder::default()
         .opts(opts)
         .preferences(prefs)

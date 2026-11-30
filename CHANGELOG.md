@@ -5,6 +5,20 @@ SPDX-FileCopyrightText: 2026 EON contributors
 
 # Changelog
 
+## v0.0.9 — unreleased
+
+**WhatsApp Web opens.** Its server sent "WhatsApp works with Mozilla Firefox 115 and
+newer — update Firefox" to EON Browser's user agent: it wants Firefox's frozen
+`Gecko/20100101` token, with `Firefox/…` last. The user agent is now
+`… rv:153.0) Servo/0.8.0 Gecko/20100101 Firefox/153.0` — still naming the engine — and
+WhatsApp shows its sign-in page; Google's sign-in still accepts it (4 of 4 tries with a
+made-up address). Found by reading WhatsApp's own code after the probe showed every
+web feature it tests was there (madde 50f amended).
+
+Diagnosis: `--compat` takes `EON_COMPAT_EVAL` / `EON_COMPAT_AFTER` (a question of one's
+own for each page, and its answer three seconds later), and `EON_BROWSER_PREFS` tries a
+Servo preference on real sites without a rebuild.
+
 ## v0.0.8 — 29 November 2026
 
 **Video and sound, and the sites people use most** (the owner: Reels did not play, YouTube

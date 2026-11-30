@@ -16,7 +16,7 @@ publish = false
 [dependencies]
 # The policy: blocking, link cleaning, HTTPS-only, address bar, profile, user agent.
 # Pinned by commit and version (a bare git dependency is a wildcard to cargo-deny).
-eon-browser-core = { git = "https://github.com/EON-Extensible-Open-Network/eon-browser-core", rev = "c65c58bc411f2b2ba53e0d47c04f23001415462b", version = "0.0.0-alpha" }
+eon-browser-core = { git = "https://github.com/EON-Extensible-Open-Network/eon-browser-core", rev = "99a1fce3a85cb98db80f4e2f6194dc65a54bae4b", version = "0.0.0-alpha" }
 # The engine (madde 50a). Pinned exactly: its API breaks every month.
 # Default features minus devtools (no debugging server can be opened), plus what sites
 # need that the defaults leave out: Web Crypto (sign-in pages) and Brotli streams.
