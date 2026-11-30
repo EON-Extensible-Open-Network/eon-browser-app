@@ -35,12 +35,39 @@ open, talks only to https://ui.eon.invalid/cmd, and is handed only what a person
     body.menu li.sep { height: 1px; padding: 0; margin: 4px 6px; background: var(--line); border-radius: 0; }
     body.menu .u { color: var(--mist); }
     .hint { color: var(--dim); font-size: 12px; flex: none; font-variant-numeric: tabular-nums; }
+    /* A page's own controls: a <select>'s options, its right-click menu, its dialogs. */
+    body.choices ul, body.context ul { padding: 6px; }
+    body.choices li, body.context li { height: 34px; padding: 0 12px; color: var(--mist); }
+    body.choices li.dis, body.context li.dis { color: var(--dim); }
+    body.choices li.group { height: 28px; color: var(--dim); font-size: 12px; font-weight: 600; }
+    body.choices li.indent { padding-left: 26px; }
+    body.choices li.chosen::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--pulse); flex: none; }
+    body.context li.sep { height: 1px; padding: 0; margin: 4px 6px; background: var(--line); border-radius: 0; }
+    #dialog { display: none; flex-direction: column; gap: 12px; padding: 18px; height: 100%; }
+    body.dialog #dialog { display: flex; }
+    body.dialog ul { display: none; }
+    #origin { color: var(--dim); font-size: 12px; }
+    #message { white-space: pre-wrap; overflow-wrap: anywhere; overflow-y: auto; flex: 1; min-height: 0; user-select: text; }
+    #answer { height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--ink); color: var(--mist); font: inherit; user-select: text; }
+    .buttons { display: flex; justify-content: flex-end; gap: 8px; }
+    .buttons button { height: 32px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--line); background: none; color: var(--mist); font: inherit; }
+    .buttons button.primary { background: var(--pulse); border-color: var(--pulse); color: var(--ink); font-weight: 600; }
+    .buttons button:focus-visible { outline: 2px solid var(--mist); outline-offset: 2px; }
   </style>
 </head>
 <body>
   <div class="search"><img src="icons/command.svg" alt="">
     <input id="q" type="text" spellcheck="false" autocomplete="off" placeholder="Type a command, or search the web" aria-label="Command"></div>
   <ul id="list" role="listbox" aria-label="Suggestions"></ul>
+  <div id="dialog" role="alertdialog" aria-labelledby="origin" aria-describedby="message">
+    <div id="origin"></div>
+    <div id="message"></div>
+    <input id="answer" type="text" spellcheck="false" autocomplete="off" aria-label="Answer" hidden>
+    <div class="buttons">
+      <button id="cancel" type="button">Cancel</button>
+      <button id="ok" class="primary" type="button">OK</button>
+    </div>
+  </div>
   <script src="overlay.js"></script>
 </body>
 </html>

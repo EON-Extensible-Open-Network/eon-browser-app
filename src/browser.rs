@@ -178,6 +178,9 @@ pub struct Browser {
     deferred: RefCell<Vec<(WebView, String)>>,
     /// What was downloaded, and what is coming (`download.rs`).
     downloads: crate::download::Downloads,
+    /// A drop-down, context menu or dialog a page asked for, waiting for the person (one
+    /// at a time: a new one answers the old one with its default).
+    pending: RefCell<Option<(servo::EmbedderControlId, Pending)>>,
     /// Every address a page asked the network for (the self-test reads it).
     pub requests: RefCell<Vec<String>>,
 }
@@ -313,6 +316,7 @@ impl Browser {
             route: options.route,
             deferred: RefCell::new(Vec::new()),
             downloads: crate::download::Downloads::default(),
+            pending: RefCell::new(None),
             requests: RefCell::new(Vec::new()),
         });
         *browser.me.borrow_mut() = Rc::downgrade(&browser);
@@ -1534,7 +1538,14 @@ impl Browser {
                 }
                 return serde_json::json!({ "ok": true });
             }
+            "control" => {
+                self.answer_control(c);
+                return serde_json::json!({ "ok": true });
+            }
             "closeOverlay" => {
+                // Closing the overlay any other way answers a waiting page control with
+                // its default (a dropped request does that).
+                self.pending.borrow_mut().take();
                 self.close_overlay();
                 if c.get("focusPage").and_then(serde_json::Value::as_bool) == Some(true) {
                     self.host.focus_page();
@@ -1741,6 +1752,22 @@ struct UiSuggestion {
 impl WebViewDelegate for Browser {
     fn notify_favicon_changed(&self, view: WebView) {
         self.set_favicon(&view);
+    }
+
+    fn show_embedder_control(&self, view: WebView, control: servo::EmbedderControl) {
+        self.show_control(&view, control);
+    }
+
+    fn hide_embedder_control(&self, _view: WebView, id: servo::EmbedderControlId) {
+        let ours = self
+            .pending
+            .borrow()
+            .as_ref()
+            .is_some_and(|(pending, _)| *pending == id);
+        if ours {
+            self.pending.borrow_mut().take();
+            self.close_overlay();
+        }
     }
 
     fn show_console_message(&self, _view: WebView, level: servo::ConsoleLogLevel, message: String) {
@@ -2114,4 +2141,208 @@ fn reveal(path: &std::path::Path, folder: bool) {
         c
     };
     let _ = c.spawn();
+}
+
+/// A page's control waiting for the person (see `Browser::show_control`).
+enum Pending {
+    Select(servo::SelectElement),
+    Context(servo::ContextMenu, Vec<servo::ContextMenuAction>),
+    Dialog(servo::SimpleDialog),
+}
+
+impl Browser {
+    /// Show what a page asked for in the overlay, over the page: a `<select>`'s options, a
+    /// right-click menu, or `alert`/`confirm`/`prompt` — named as the site's, never ours.
+    // One match over the kinds of control; x, y, w, h are the overlay's rectangle.
+    #[allow(clippy::too_many_lines, clippy::many_single_char_names)]
+    fn show_control(&self, view: &WebView, control: servo::EmbedderControl) {
+        let id = control.id();
+        let page = self.page_area.get();
+        let scale = f64::from(self.scale.get()).max(0.1);
+        let origin = view
+            .url()
+            .and_then(|u| u.host_str().map(str::to_owned))
+            .unwrap_or_default();
+        let (mode, payload, area, pending) = match control {
+            servo::EmbedderControl::SelectElement(select) => {
+                let chosen = select.selected_options();
+                let mut items = Vec::new();
+                let option = |o: &servo::SelectElementOption, group: bool| {
+                    serde_json::json!({
+                        "title": o.label,
+                        "id": o.id,
+                        "disabled": o.is_disabled,
+                        "selected": chosen.contains(&o.id),
+                        "indent": group,
+                    })
+                };
+                for entry in select.options() {
+                    match entry {
+                        servo::SelectElementOptionOrOptgroup::Option(o) => {
+                            items.push(option(o, false));
+                        }
+                        servo::SelectElementOptionOrOptgroup::Optgroup { label, options } => {
+                            items.push(serde_json::json!({ "title": label, "group": true }));
+                            items.extend(options.iter().map(|o| option(o, true)));
+                        }
+                    }
+                }
+                let r = select.position();
+                let x = page.x + f64::from(r.min.x) / scale;
+                let y = page.y + f64::from(r.max.y) / scale;
+                let w = (f64::from(r.max.x - r.min.x) / scale).max(220.0);
+                let h = (items.len() as f64 * 34.0 + 14.0).min(380.0);
+                let area = fit(Area { x, y, w, h }, page);
+                let json = serde_json::json!({ "mode": "choices", "items": items });
+                ("choices", json, area, Pending::Select(select))
+            }
+            servo::EmbedderControl::ContextMenu(menu) => {
+                let mut items = Vec::new();
+                let mut actions = Vec::new();
+                for item in menu.items() {
+                    match item {
+                        servo::ContextMenuItem::Item {
+                            label,
+                            action,
+                            enabled,
+                        } => {
+                            items.push(serde_json::json!({
+                                "title": label,
+                                "id": actions.len(),
+                                "disabled": !enabled,
+                            }));
+                            actions.push(*action);
+                        }
+                        servo::ContextMenuItem::Separator => {
+                            items.push(serde_json::json!({ "sep": true }));
+                        }
+                    }
+                }
+                let r = menu.position();
+                let x = page.x + f64::from(r.min.x) / scale;
+                let y = page.y + f64::from(r.min.y) / scale;
+                let h = items
+                    .iter()
+                    .map(|i| if i.get("sep").is_some() { 9.0 } else { 34.0 })
+                    .sum::<f64>()
+                    + 14.0;
+                let area = fit(Area { x, y, w: 240.0, h }, page);
+                let json = serde_json::json!({ "mode": "context", "items": items });
+                ("context", json, area, Pending::Context(menu, actions))
+            }
+            servo::EmbedderControl::SimpleDialog(dialog) => {
+                let (kind, value) = match &dialog {
+                    servo::SimpleDialog::Alert(_) => ("alert", String::new()),
+                    servo::SimpleDialog::Confirm(_) => ("confirm", String::new()),
+                    servo::SimpleDialog::Prompt(p) => ("prompt", p.current_value().to_string()),
+                };
+                let message: String = dialog.message().chars().take(2000).collect();
+                let lines = message.lines().count().max(1) + message.len() / 60;
+                let h = (130.0 + lines as f64 * 19.0 + if kind == "prompt" { 44.0 } else { 0.0 })
+                    .min(page.h.max(200.0));
+                let w = 440.0_f64.min(page.w);
+                let area = Area {
+                    x: page.x + (page.w - w) / 2.0,
+                    y: page.y + 24.0,
+                    w,
+                    h,
+                };
+                let json = serde_json::json!({
+                    "mode": "dialog",
+                    "kind": kind,
+                    "origin": origin,
+                    "message": message,
+                    "value": value,
+                });
+                ("dialog", json, area, Pending::Dialog(dialog))
+            }
+            servo::EmbedderControl::ColorPicker(picker) => {
+                // Not drawn yet: the page keeps its current colour.
+                picker.submit();
+                return;
+            }
+            servo::EmbedderControl::FilePicker(picker) => {
+                // Not drawn yet: choosing files comes with the system's file dialog.
+                picker.dismiss();
+                self.with_tab(view, |t| {
+                    *t.note.borrow_mut() = Some("Choosing files is not possible yet".into());
+                });
+                self.mark_ui();
+                return;
+            }
+            servo::EmbedderControl::InputMethod(_) => return,
+        };
+        // A new control answers an older one with its default.
+        *self.pending.borrow_mut() = Some((id, pending));
+        self.overlay_area.set(Some(area));
+        self.host.set_layout(page, Some(area));
+        if let Some(o) = self.overlay_view() {
+            let json = serde_json::to_string(&payload).unwrap_or_else(|_| "null".into());
+            self.deferred
+                .borrow_mut()
+                .push((o, format!("window.eonOverlay && eonOverlay({json})")));
+        }
+        let _ = mode;
+        self.host.focus_overlay();
+        self.mark_ui();
+    }
+
+    /// The person's answer from the overlay: `{"pick": n}`, `{"ok": true, "value": …}`, or
+    /// `{"cancel": true}`.
+    fn answer_control(&self, c: &serde_json::Value) {
+        let Some((_, pending)) = self.pending.borrow_mut().take() else {
+            self.close_overlay();
+            return;
+        };
+        let cancel = c.get("cancel").and_then(serde_json::Value::as_bool) == Some(true);
+        let pick = c
+            .get("pick")
+            .and_then(serde_json::Value::as_u64)
+            .and_then(|n| usize::try_from(n).ok());
+        match pending {
+            Pending::Select(mut select) => {
+                if let (Some(id), false) = (pick, cancel) {
+                    select.select(vec![id]);
+                }
+                select.submit();
+            }
+            Pending::Context(menu, actions) => match pick.and_then(|i| actions.get(i)) {
+                Some(action) if !cancel => menu.select(*action),
+                _ => menu.dismiss(),
+            },
+            Pending::Dialog(dialog) => {
+                let ok = !cancel && c.get("ok").and_then(serde_json::Value::as_bool) == Some(true);
+                match dialog {
+                    servo::SimpleDialog::Prompt(mut p) if ok => {
+                        let value = c
+                            .get("value")
+                            .and_then(serde_json::Value::as_str)
+                            .unwrap_or("");
+                        p.set_current_value(value);
+                        p.confirm();
+                    }
+                    d if ok => d.confirm(),
+                    d => d.dismiss(),
+                }
+            }
+        }
+        self.close_overlay();
+        self.host.focus_page();
+    }
+}
+
+/// Keep an overlay rectangle inside the page: below the control when there is room,
+/// otherwise above it; never wider or taller than the page.
+fn fit(mut a: Area, page: Area) -> Area {
+    a.w = a.w.min(page.w);
+    a.h = a.h.min(page.h);
+    if a.x + a.w > page.x + page.w {
+        a.x = page.x + page.w - a.w;
+    }
+    a.x = a.x.max(page.x);
+    if a.y + a.h > page.y + page.h {
+        a.y = (page.y + page.h - a.h).max(page.y);
+    }
+    a.y = a.y.max(page.y);
+    a
 }

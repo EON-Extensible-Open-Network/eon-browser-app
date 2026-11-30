@@ -7,6 +7,19 @@ SPDX-FileCopyrightText: 2026 EON contributors
 
 ## v0.0.11 — unreleased
 
+**Drop-downs, right-click menus and page dialogs work.** Servo asks the browser to draw
+these; EON Browser did not, so a `<select>` never opened (forms on e-Devlet, Sahibinden,
+any sign-up page), right-click did nothing, and `alert`/`confirm`/`prompt` went
+unanswered. They are now drawn in the overlay above the page: a drop-down's options under
+it (groups, disabled options, the current choice marked; arrows, Enter, Esc), the
+right-click menu Servo offers (copy, open in a new tab, back, reload…), and dialogs that
+always say which site is asking ("site.example says"), so a page cannot pass its question
+off as the browser's. Two self-test checks click a real drop-down and answer a real
+`confirm()` (63 checks).
+
+**Not yet:** choosing files to upload (it needs the system's file dialog) and the colour
+picker; a page that asks gets "not possible yet" in the bar instead of nothing.
+
 **A bookmarks bar** under the address bar, as in Chrome, Edge and Firefox: the bookmarks
 and folders at the top level, in order; a bookmark opens in the tab, a folder opens the
 bookmarks page. It appears once there is a bookmark; `Ctrl+Shift+B` (or the menu, or the

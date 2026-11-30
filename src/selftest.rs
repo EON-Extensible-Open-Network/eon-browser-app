@@ -19,8 +19,8 @@ use dpi::PhysicalSize;
 use eon_browser_core::fingerprint::{self, Platform};
 use servo::{
     Code, Cursor, DevicePoint, EventLoopWaker, InputEvent, JSValue, Key, KeyState, KeyboardEvent,
-    Location, Modifiers, RenderingContext, SoftwareRenderingContext, WebView, WebViewPoint,
-    WheelDelta, WheelEvent, WheelMode,
+    Location, Modifiers, MouseButton, MouseButtonAction, MouseButtonEvent, RenderingContext,
+    SoftwareRenderingContext, WebView, WebViewPoint, WheelDelta, WheelEvent, WheelMode,
 };
 use url::Url;
 
@@ -301,6 +301,10 @@ pub fn run(report_path: &Path) -> Result<u32, String> {
     fixtures.0.insert(
         "site.example/".into(),
         ("text/html; charset=utf-8", SITE.as_bytes().to_vec()),
+    );
+    fixtures.0.insert(
+        "site.example/controls".into(),
+        ("text/html; charset=utf-8", CONTROLS.as_bytes().to_vec()),
     );
     fixtures.0.insert(
         "site.example/read".into(),
@@ -721,6 +725,7 @@ pub fn run(report_path: &Path) -> Result<u32, String> {
 
     import_checks(&run, &import_root, &mut r);
     download_checks(&run, &data, &mut r);
+    page_control_checks(&run, &mut r);
     window_checks(
         &run,
         &data,
@@ -1588,5 +1593,75 @@ fn extension_checks(run: &Run, install_error: Option<&str>, r: &mut Report) {
         "a site cannot load an extension's other files (no probing for extensions)",
         private == "0",
         &private,
+    );
+}
+
+/// A page with a drop-down, for the page-control checks.
+const CONTROLS: &str = "<!doctype html><meta charset=utf-8><title>Controls</title>\
+<select id=s style='position:absolute;left:20px;top:20px;width:200px;height:30px'>\
+<option>Bir</option><option>Iki</option><option>Uc</option></select>";
+
+/// What a page asks the browser to draw: a `<select>`'s options, opened by a click and
+/// chosen in the overlay; and `confirm()`, answered in the overlay, named as the site's.
+fn page_control_checks(run: &Run, r: &mut Report) {
+    run.browser.go("https://site.example/controls");
+    run.wait_url("https://site.example/controls");
+    run.settle(300);
+    if let Some(v) = run.page() {
+        for action in [MouseButtonAction::Down, MouseButtonAction::Up] {
+            v.notify_input_event(InputEvent::MouseButton(MouseButtonEvent::new(
+                action,
+                MouseButton::Primary,
+                WebViewPoint::Device(DevicePoint::new(60.0, 35.0)),
+            )));
+        }
+    }
+    let shown = run.pump_until(
+        || {
+            s(run.overlay_eval(
+                "String(document.body.classList.contains('choices') && document.querySelectorAll('#list li').length)",
+            )) == "3"
+        },
+        Duration::from_secs(10),
+    );
+    let _ = run.overlay_eval(
+        "(() => { const li = [...document.querySelectorAll('#list li')].find(l => l.textContent.includes('Iki')); \
+         li.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); return 1; })()",
+    );
+    let mut value = String::new();
+    let chosen = run.pump_until(
+        || {
+            value = s(run.page_eval("document.getElementById('s').value"));
+            value == "Iki"
+        },
+        Duration::from_secs(10),
+    );
+    r.check(
+        "a drop-down opens in the overlay on a click, and the option chosen there is the page's",
+        shown && chosen,
+        &format!("shown {shown}, value {value}"),
+    );
+
+    let _ =
+        run.page_eval("setTimeout(() => { window.answer = confirm('Silinsin mi?'); }, 0); 'asked'");
+    let mut said = String::new();
+    let asked = run.pump_until(
+        || {
+            said = s(run.overlay_eval(
+                "document.body.classList.contains('dialog') ? document.getElementById('origin').textContent + ' / ' + document.getElementById('message').textContent : ''",
+            ));
+            said.contains("Silinsin")
+        },
+        Duration::from_secs(10),
+    );
+    let _ = run.overlay_eval("document.getElementById('ok').click(); 1");
+    let answered = run.pump_until(
+        || s(run.page_eval("String(window.answer)")) == "true",
+        Duration::from_secs(10),
+    );
+    r.check(
+        "confirm() is drawn in the overlay as the site's question, and its OK reaches the page",
+        asked && answered && said.starts_with("site.example says"),
+        &said,
     );
 }

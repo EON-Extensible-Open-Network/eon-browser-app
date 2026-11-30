@@ -33,8 +33,12 @@ function icon(name) {
 }
 
 let mode = 'none';
-// The index into `shown` of each row that can be chosen (menus have separators).
-const choosable = () => shown.map((s, i) => (s.sep ? -1 : i)).filter((i) => i >= 0);
+// The index into `shown` of each row that can be chosen (menus have separators, a page's
+// drop-down has group headings and disabled options).
+const choosable = () => shown.map((s, i) => (s.sep || s.group || s.disabled ? -1 : i)).filter((i) => i >= 0);
+// A page's own control: answered to the browser, which hands the answer to the page.
+const pageControl = () => mode === 'choices' || mode === 'context' || mode === 'dialog';
+let dialogKind = 'alert';
 let all = [];
 let shown = [];
 let selected = 0;
@@ -44,7 +48,16 @@ function done(focus) {
   cmd('closeOverlay', { focusPage: focus !== 'chrome' });
 }
 
+function answer(a) {
+  mode = 'none';
+  cmd('control', a);
+}
+
 async function run(item) {
+  if (mode === 'choices' || mode === 'context') {
+    if (!item.disabled && !item.group && !item.sep) answer({ pick: item.id });
+    return;
+  }
   // "Command bar" from the menu: the command bar takes the menu's place.
   if (item.run && item.run.op === 'palette') {
     cmd('palette');
@@ -73,13 +86,24 @@ function render() {
       list.appendChild(el('li', 'sep'));
       return;
     }
+    if (s.group) {
+      list.appendChild(el('li', 'group', s.title));
+      return;
+    }
     const li = el('li', i === selected ? 'sel' : '');
+    if (s.disabled) li.classList.add('dis');
+    if (s.indent) li.classList.add('indent');
+    if (s.selected) li.classList.add('chosen');
     li.setAttribute('role', 'option');
     li.setAttribute('aria-selected', String(i === selected));
     if (mode === 'suggest') {
       li.appendChild(icon(s.kind === 'search' ? 'search' : s.kind === 'url' ? 'url' : 'clock'));
       li.appendChild(el('span', 't', s.title));
       li.appendChild(el('span', 'u', s.detail));
+    } else if (mode === 'choices' || mode === 'context') {
+      li.appendChild(el('span', 'u t', s.title));
+      li.setAttribute('role', mode === 'context' ? 'menuitem' : 'option');
+      if (s.selected) li.setAttribute('aria-selected', 'true');
     } else {
       if (mode !== 'menu') li.appendChild(icon(s.go ? 'search' : 'arrow'));
       li.appendChild(el('span', 'u t', s.title));
@@ -104,8 +128,7 @@ function filter() {
 
 window.eonOverlay = (c) => {
   mode = c.mode;
-  document.body.classList.toggle('palette', mode === 'palette');
-  document.body.classList.toggle('menu', mode === 'menu');
+  for (const m of ['palette', 'menu', 'choices', 'context', 'dialog']) document.body.classList.toggle(m, mode === m);
   $('list').setAttribute('role', mode === 'menu' ? 'menu' : 'listbox');
   if (mode === 'suggest') {
     all = c.items || [];
@@ -117,21 +140,45 @@ window.eonOverlay = (c) => {
     $('q').value = '';
     filter();
     $('q').focus();
-  } else if (mode === 'menu') {
+  } else if (mode === 'menu' || mode === 'context') {
     all = c.items || [];
     shown = all;
     selected = choosable()[0] || 0;
     $('q').blur();
     render();
+  } else if (mode === 'choices') {
+    all = c.items || [];
+    shown = all;
+    const current = shown.findIndex((s) => s.selected);
+    selected = current >= 0 ? current : choosable()[0] || 0;
+    $('q').blur();
+    render();
+  } else if (mode === 'dialog') {
+    dialogKind = c.kind;
+    $('origin').textContent = (c.origin || 'This page') + ' says';
+    $('message').textContent = c.message || '';
+    $('answer').hidden = c.kind !== 'prompt';
+    $('answer').value = c.value || '';
+    $('cancel').hidden = c.kind === 'alert';
+    if (c.kind === 'prompt') { $('answer').focus(); $('answer').select(); } else $('ok').focus();
   }
 };
 
+$('ok').addEventListener('click', () => answer({ ok: true, value: $('answer').value }));
+$('cancel').addEventListener('click', () => answer({ cancel: true }));
+
 $('q').addEventListener('input', filter);
 document.addEventListener('keydown', (e) => {
-  if (mode !== 'palette' && mode !== 'menu') return;
+  if (mode === 'dialog') {
+    if (e.key === 'Escape') { e.preventDefault(); answer(dialogKind === 'alert' ? { ok: true } : { cancel: true }); }
+    else if (e.key === 'Enter') { e.preventDefault(); answer({ ok: true, value: $('answer').value }); }
+    return;
+  }
+  if (mode !== 'palette' && mode !== 'menu' && !pageControl()) return;
   if (e.key === 'Escape') {
     e.preventDefault();
-    done('page');
+    if (pageControl()) answer({ cancel: true });
+    else done('page');
   } else if (e.key === 'Enter') {
     e.preventDefault();
     if (shown[selected]) run(shown[selected]);
