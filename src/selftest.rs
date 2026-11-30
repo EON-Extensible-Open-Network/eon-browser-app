@@ -685,6 +685,21 @@ pub fn run(report_path: &Path) -> Result<u32, String> {
         star.contains("star-on"),
         &star,
     );
+    let mut chips = String::new();
+    run.pump_until(
+        || {
+            chips = s(run.ui_eval(
+                "[...document.querySelectorAll('#marks button')].map(b => b.title).join(' ')",
+            ));
+            chips.contains("site.example/read")
+        },
+        Duration::from_secs(5),
+    );
+    r.check(
+        "the bookmark appears on the bookmarks bar under the address bar",
+        chips.contains("site.example/read"),
+        &chips,
+    );
     run.browser.go("eon:bookmarks");
     run.pump_until(
         || run.url().ends_with("/bookmarks"),

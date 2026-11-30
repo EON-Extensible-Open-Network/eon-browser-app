@@ -43,6 +43,9 @@ pub struct Settings {
     pub net_up_kbps: u32,
     /// The first-run welcome on the new tab page was dismissed ("Got it").
     pub welcomed: bool,
+    /// The bookmarks bar under the address bar is hidden (`Ctrl+Shift+B`). Shown by
+    /// default once there is a bookmark, as in Chrome, Edge and Firefox.
+    pub hide_bookmarks_bar: bool,
 }
 
 impl Settings {

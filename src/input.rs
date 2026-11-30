@@ -100,6 +100,7 @@ pub enum Shortcut {
     Bookmark,
     History,
     Downloads,
+    BookmarksBar,
     /// The command bar (`Ctrl+K`).
     Palette,
     /// The main menu (`Alt+F`, `Alt+E`, as in Chrome and Edge).
@@ -140,6 +141,7 @@ pub fn shortcut(event: &KeyEvent, mods: ModifiersState) -> Option<Shortcut> {
             "n" | "p" if shift => Some(Shortcut::NewPrivateWindow),
             "u" if shift => Some(Shortcut::NewIdentity),
             "d" if !shift => Some(Shortcut::Bookmark),
+            "b" if shift => Some(Shortcut::BookmarksBar),
             "k" if !shift => Some(Shortcut::Palette),
             "h" if !shift => Some(Shortcut::History),
             "j" if !shift => Some(Shortcut::Downloads),

@@ -33,6 +33,7 @@
   --side: 240px;
   --bar: 48px;
   --strip: 40px;
+  --marks: 30px;
   --panel: 320px;
   --fast: 150ms;
 }
@@ -78,6 +79,24 @@ kbd { font: 11px "Geist", sans-serif; color: var(--dim); padding: 1px 5px; borde
   grid-template-areas: "strip bar panel" "strip page panel";
 }
 
+/* The bookmarks bar: a row under the address bar, when there is something in it. */
+.app.with-marks {
+  grid-template-rows: var(--strip) var(--bar) var(--marks) minmax(0, 1fr);
+  grid-template-areas: "strip" "bar" "marks" "page";
+}
+.app.with-marks.with-panel { grid-template-areas: "strip strip" "bar panel" "marks panel" "page panel"; }
+.app.vertical.with-marks {
+  grid-template-rows: var(--bar) var(--marks) minmax(0, 1fr);
+  grid-template-areas: "strip bar" "strip marks" "strip page";
+}
+.app.vertical.with-marks.with-panel { grid-template-areas: "strip bar panel" "strip marks panel" "strip page panel"; }
+.marks { grid-area: marks; display: flex; align-items: center; gap: 2px; padding: 0 8px; background: var(--deck); border-top: 1px solid var(--line); overflow: hidden; min-width: 0; }
+.marks button { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border-radius: 6px; max-width: 200px; flex: none; color: var(--haze); font-size: 12px; }
+.marks button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.marks button:hover { background: var(--hover); color: var(--mist); }
+.marks button:focus-visible { outline: 2px solid var(--pulse); outline-offset: -2px; }
+.marks img { width: 14px; height: 14px; opacity: 0.7; flex: none; }
+.marks[hidden] { display: none; }
 .strip { grid-area: strip; display: flex; align-items: flex-end; gap: 2px; padding: 0 8px; min-width: 0; min-height: 0; }
 .bar { grid-area: bar; display: flex; align-items: center; gap: 4px; padding: 0 8px; background: var(--deck); min-width: 0; }
 .page-area { grid-area: page; background: #fff; }

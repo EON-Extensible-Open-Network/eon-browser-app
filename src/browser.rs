@@ -807,6 +807,7 @@ impl Browser {
             Shortcut::Menu => self.open_menu(),
             Shortcut::History => self.new_tab(pages::url("/history"), true),
             Shortcut::Downloads => self.new_tab(pages::url("/downloads"), true),
+            Shortcut::BookmarksBar => self.toggle_bookmarks_bar(),
         }
     }
 
@@ -986,6 +987,21 @@ impl Browser {
             bookmarked: url
                 .as_ref()
                 .is_some_and(|u| matches!(self.profile.bookmark_for(u), Ok(Some(_)))),
+            marks_on: !self.settings.borrow().hide_bookmarks_bar,
+            marks: if self.settings.borrow().hide_bookmarks_bar {
+                Vec::new()
+            } else {
+                self.profile
+                    .bookmarks(None)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .take(40)
+                    .map(|b| UiMark {
+                        title: b.title,
+                        url: b.url,
+                    })
+                    .collect()
+            },
             monitor: self.sample.get(),
             limits: {
                 let s = self.settings.borrow();
@@ -1105,6 +1121,18 @@ impl Browser {
             view.go_back(1);
         } else {
             view.load(pages::url("/downloads"));
+        }
+        self.mark_ui();
+    }
+
+    /// Show or hide the bookmarks bar, remembered.
+    fn toggle_bookmarks_bar(&self) {
+        {
+            let mut s = self.settings.borrow_mut();
+            s.hide_bookmarks_bar = !s.hide_bookmarks_bar;
+        }
+        if !self.private {
+            let _ = self.settings.borrow().save(&self.data);
         }
         self.mark_ui();
     }
@@ -1548,6 +1576,7 @@ impl Browser {
             "focusPage" => self.host.focus_page(),
             "routePage" => self.new_tab(pages::url("/route"), true),
             "bookmark" => self.toggle_bookmark(),
+            "marksBar" => self.toggle_bookmarks_bar(),
             "sleepTab" => {
                 if let Some(t) = tab {
                     self.sleep_tab(t);
@@ -1686,9 +1715,19 @@ struct UiState {
     tor: String,
     /// The page in the active tab is bookmarked.
     bookmarked: bool,
+    /// The bookmarks bar: the bookmarks and folders at the top level, in order.
+    marks: Vec<UiMark>,
+    marks_on: bool,
     monitor: crate::monitor::Sample,
     limits: UiLimits,
     route_address: String,
+}
+
+#[derive(Serialize)]
+struct UiMark {
+    title: String,
+    /// `None` for a folder (it opens the bookmarks page).
+    url: Option<String>,
 }
 
 #[derive(Serialize)]

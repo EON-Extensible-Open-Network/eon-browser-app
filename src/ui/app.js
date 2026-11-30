@@ -312,11 +312,41 @@ function renderPanel() {
   }
 }
 
+// The bookmarks bar: top-level bookmarks open in this tab, folders open the bookmarks page.
+function renderMarks() {
+  const nav = $('marks');
+  const marks = (state && state.marks) || [];
+  const on = !!(state && state.marks_on && marks.length);
+  const was = $('app').classList.contains('with-marks');
+  $('app').classList.toggle('with-marks', on);
+  nav.hidden = !on;
+  const key = JSON.stringify(marks);
+  if (nav.dataset.key !== key) {
+    nav.dataset.key = key;
+    nav.textContent = '';
+    for (const m of marks) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.title = m.url || m.title;
+      const img = document.createElement('img');
+      img.src = m.url ? 'icons/star.svg' : 'icons/open.svg';
+      img.alt = '';
+      const span = document.createElement('span');
+      span.textContent = m.title || m.url || '';
+      b.append(img, span);
+      b.addEventListener('click', () => (m.url ? cmd('go', { text: m.url }) : cmd('open', { page: 'bookmarks' })));
+      nav.append(b);
+    }
+  }
+  if (was !== on) reportLayout();
+}
+
 window.eonState = (s) => {
   state = s;
   sampleMonitor();
   renderTabs();
   renderBar();
+  renderMarks();
   if (panel) renderPanel();
   if (overlayMode === 'palette') { /* the overlay keeps its own list until it closes */ }
 };
@@ -390,6 +420,7 @@ function commands() {
     { title: 'Extensions', run: { op: 'open', page: 'extensions' } },
     { title: 'History', hint: 'Ctrl H', run: { op: 'open', page: 'history' } },
     { title: 'Bookmarks', run: { op: 'open', page: 'bookmarks' } },
+    { title: state && state.marks_on ? 'Hide the bookmarks bar' : 'Show the bookmarks bar', hint: 'Ctrl Shift B', run: { op: 'marksBar' } },
     { title: 'Downloads', hint: 'Ctrl J', run: { op: 'open', page: 'downloads' } },
     { title: 'Import bookmarks and history from another browser', run: { op: 'open', page: 'import' } },
     { title: 'Vertical tabs', run: { op: 'panel', name: 'vertical' } },
@@ -413,6 +444,7 @@ function menuItems() {
     { sep: true },
     { title: 'History', hint: 'Ctrl+H', run: { op: 'open', page: 'history' } },
     { title: 'Bookmarks', run: { op: 'open', page: 'bookmarks' } },
+    { title: 'Bookmarks bar', hint: 'Ctrl+Shift+B', run: { op: 'marksBar' } },
     { title: 'Downloads', hint: 'Ctrl+J', run: { op: 'open', page: 'downloads' } },
     { title: 'Extensions', run: { op: 'open', page: 'extensions' } },
     { title: 'Import from another browser', run: { op: 'open', page: 'import' } },

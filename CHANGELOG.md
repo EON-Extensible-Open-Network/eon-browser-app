@@ -5,6 +5,15 @@ SPDX-FileCopyrightText: 2026 EON contributors
 
 # Changelog
 
+## v0.0.11 — unreleased
+
+**A bookmarks bar** under the address bar, as in Chrome, Edge and Firefox: the bookmarks
+and folders at the top level, in order; a bookmark opens in the tab, a folder opens the
+bookmarks page. It appears once there is a bookmark; `Ctrl+Shift+B` (or the menu, or the
+command bar) hides or shows it, remembered. The page moves down to make room. A
+self-test check bookmarks a page and wants it on the bar (61 checks) — and two layout
+checks caught a first version whose empty bar still took a row.
+
 ## v0.0.10 — 30 November 2026
 
 **Downloads.** Servo 0.8 does not download: a file it cannot show became a page reading
