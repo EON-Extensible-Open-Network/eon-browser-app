@@ -5,7 +5,11 @@ SPDX-FileCopyrightText: 2026 EON contributors
 
 # Changelog
 
-## v0.0.11 — unreleased
+## v0.0.11 — 1 December 2026
+
+**Windows signing prepared:** the release workflow signs `eon-browser.exe` and
+`eon-browser-route.exe` through SignPath Foundation before the archive is made, once the
+application is accepted; until then they ship unsigned (eon-docs `docs/signpath.md`).
 
 **Windows: version information and a manifest** in `eon-browser.exe` and
 `eon-browser-route.exe` (product, publisher, description, version; `asInvoker`, Windows

@@ -49,4 +49,5 @@ not a system webview. This is an **early alpha** (plan madde 50).
 keep every file of the archive in the same folder (on Windows the GStreamer libraries
 beside `eon-browser.exe` play video and sound).
 `eon-browser --selftest report.txt` checks what the browser promises, offscreen.
-On Windows, Smart App Control may block a downloaded unsigned program.
+
+**Not signed yet:** Windows code signing is being arranged through SignPath Foundation. Until then Windows may warn: SmartScreen's "Windows protected your PC" (*More info* → *Run anyway*), or Defender flagging the file by a machine-learning guess such as `Wacatac!ml`. Check the file against `SHA256SUMS.txt` first. Smart App Control, if it is on, refuses unsigned downloads outright.
