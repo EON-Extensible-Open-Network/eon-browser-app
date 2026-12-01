@@ -97,6 +97,25 @@ SOCKS5 proxy, sleeping tabs, the limiters, the monitor, the menu, the command ba
 first-run welcome, and bookmarks brought over from another browser. Emptying the rules makes
 six of them fail, as they should.
 
+## Code signing policy
+
+Windows releases are to carry **free code signing provided by
+[SignPath.io](https://about.signpath.io), certificate by
+[SignPath Foundation](https://signpath.org)**. The application is pending; until it is
+accepted the files are unsigned, Windows may warn about them, and `SHA256SUMS.txt` in each
+release is how to check a download.
+
+- **Committers and reviewers:** [SadikArici42](https://github.com/SadikArici42), the
+  maintainer. A change from anyone else is reviewed before it is merged.
+- **Approvers:** [SadikArici42](https://github.com/SadikArici42) approves every signing
+  request by hand.
+- **What is signed:** only EON's own executables, built by this repository's `release`
+  workflow on GitHub-hosted runners from a tagged commit. Third-party libraries shipped
+  beside them are not signed by us.
+- **Privacy:** this program will not transfer any information to other networked systems
+  unless specifically requested by the user or the person installing or operating it. No
+  telemetry, no analytics. It makes no request until you open a page; blocking lists are updated from their publishers only after you allow it.
+
 ## Licence
 
 `GPL-3.0-or-later` with the EON Module ABI Exception. Servo and `adblock` are MPL-2.0.
